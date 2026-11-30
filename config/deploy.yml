@@ -9,7 +9,7 @@ image: anime-tracker
 servers:
   web:
     hosts:
-      - 178.104.118.172
+      - 2.28.29.49
     options:
       memory: 1g
       cpus: 1

@@ -2,7 +2,7 @@
 
 ## Where it runs (since 2026-10-23)
 
-- **App:** container `anime-tracker-web` on hub (178.104.118.172), Kamal 2, `AUTH_MODE=passphrase`, data in
+- **App:** container `anime-tracker-web` on hub (2.28.29.49), Kamal 2, `AUTH_MODE=passphrase`, data in
   `/srv/anime-tracker` (`anime-tracker.db`, image cache, `backups/`). Address since 2026-10-28:
   `https://tsuzuku.okanerturan.com`, a DNS-only A record in the okanerturan.com zone on Cloudflare (proxy
   off, like BoxitApp's hosts); kamal-proxy routes by hostname and gets the Let's Encrypt certificate. The app
@@ -83,7 +83,7 @@ Accounts mode runs at the same direct address as today (no Worker in front, no R
 ## Deploy (Kamal)
 
 `Dockerfile` (Node 26, better-sqlite3 built in the image, runs as `node` on port 3000) and
-`config/deploy.yml` (hub 178.104.118.172, `tsuzuku.okanerturan.com`, 1 GB / 1 CPU,
+`config/deploy.yml` (hub 2.28.29.49, `tsuzuku.okanerturan.com`, 1 GB / 1 CPU,
 `/srv/anime-tracker:/data`, health check `GET /up`). Secrets come from the environment through
 `.kamal/secrets`, which holds only variable names.
 
