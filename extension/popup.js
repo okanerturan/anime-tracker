@@ -128,9 +128,10 @@ function drawList(s, view) {
     // Image routes need the key too, and an <img> can't send a header: fetch, then show the blob.
     const src = (x.nextEpisodeImage || x.image || '').replace(/^\//, `${s.trackerUrl}/`);
     if (src) fetch(src, { headers: auth }).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) img.src = URL.createObjectURL(b); }).catch(() => {});
-    // Decoration: the card's link (the title, stretched over the card) is what plays.
-    const play = el('span', `play${x.nextEpisodeUrlIsExact ? '' : ' quiet'}`, x.nextEpisodeUrlIsExact ? `▶ Play E${x.nextEpisode}` : `Open E${x.nextEpisode}`);
-    play.setAttribute('aria-hidden', 'true');
+    // A real link on the still (it sits above the card's stretched title link, so it must be one itself).
+    const play = el('a', `play${x.nextEpisodeUrlIsExact ? '' : ' quiet'}`, x.nextEpisodeUrlIsExact ? `▶ Play E${x.nextEpisode}` : `Open E${x.nextEpisode}`);
+    play.href = url; play.target = '_blank'; play.rel = 'noopener';
+    play.setAttribute('aria-label', x.nextEpisodeUrlIsExact ? `Play episode ${x.nextEpisode} of ${x.title} on Crunchyroll` : `Open ${x.title} on ${x.nextEpisodeSite || 'Crunchyroll'}`);
     thumb.append(img, play);
     // Title (the link), episode name, then the details line.
     const text = el('div', 'text');
