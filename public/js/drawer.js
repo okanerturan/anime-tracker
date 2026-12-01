@@ -336,6 +336,7 @@ export async function openAnime(partial) {
 
   // Responses can overlap (a check's reload and the details-triggered one): only the newest paints.
   let loadSeq = 0;
+  let emptyRetries = 0;
   let plainTiles = false;
   async function load() {
     const mine = ++loadSeq;
@@ -378,7 +379,11 @@ export async function openAnime(partial) {
             h('span', { class: 'ep-upcoming-when' }, new Date(airsAt).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' }))),
           h('div', { class: 'ep-row' }, h('span', { class: 'name' }, `${airsAt > Date.now() ? 'Airs' : 'Aired'} ${relTime(airsAt)}`))))
       : null;
-    const emptyNote = h('div', { class: 'empty' }, unreleased ? `${premiereText()}. Episodes appear here once they air.` : 'No episodes yet. Try “Refresh episodes”.');
+    // A show just added (or marked seen) gets its episodes a moment later: look again a few times
+    // before suggesting a refresh.
+    const waiting = !eps.length && !unreleased && emptyRetries < 5 && epContainer.isConnected;
+    if (waiting) { emptyRetries += 1; setTimeout(() => { if (epContainer.isConnected) load(); }, 2000); }
+    const emptyNote = h('div', { class: 'empty' }, unreleased ? `${premiereText()}. Episodes appear here once they air.` : waiting ? 'Loading episodes…' : 'No episodes yet. Try “Refresh episodes”.');
     const later = future.filter((e) => !(nextAirTile && e.episodeNumber === item.nextAiringEpisode));
     const laterNote = later.length
       ? h('p', { class: 'muted ep-later' }, later.length === 1 ? `E${later[0].episodeNumber} is not out yet.`

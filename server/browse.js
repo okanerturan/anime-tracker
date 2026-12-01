@@ -64,7 +64,8 @@ const SEASON_ORDER = { WINTER: 0, SPRING: 1, SUMMER: 2, FALL: 3 };
 const letterOf = (t) => { const c = normalizeTitle(t).charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; };
 
 function load() {
-  if (cache && Date.now() - cache.at < 10 * 60e3) return cache;
+  // Rebuilt hourly (or after a reload or regroup); AniList's answers are patched into it meanwhile.
+  if (cache && Date.now() - cache.at < 3600e3) return cache;
   const rows = catalog.prepare(`SELECT c.mal_id, c.franchise_id, c.title, c.synonyms, c.format, c.episodes, c.status, c.season, c.year, c.picture, c.score,
       m.title_english, m.cover_url, m.cr_series_id, m.external_links, m.status AS m_status, m.episodes AS m_episodes, m.next_airing_episode, m.mal_id IS NOT NULL AS known
     FROM catalog_anime c LEFT JOIN media m ON m.mal_id = c.mal_id WHERE c.franchise_id IS NOT NULL`).all();
@@ -90,7 +91,9 @@ function load() {
     franchises.push({ id, title: head.title, letter: letterOf(head.title), entries, score: Math.max(0, ...entries.map((e) => e.score || 0)) });
   }
   franchises.sort((a, b) => normalizeTitle(a.title).localeCompare(normalizeTitle(b.title)));
-  cache = { at: Date.now(), franchises, shows: rows.length };
+  const byId = new Map();
+  for (const f of franchises) for (const e of f.entries) byId.set(e.malId, { e, f });
+  cache = { at: Date.now(), franchises, shows: rows.length, byId };
   return cache;
 }
 
@@ -164,6 +167,25 @@ const asked = new Map(); // mal id -> when we last asked AniList (it may not ans
 const LIGHT_QUERY = `query($ids:[Int]){Page(perPage:50){media(idMal_in:$ids,type:ANIME){id idMal type format status episodes duration seasonYear
   title{romaji english} startDate{year month day} coverImage{large extraLarge color} genres averageScore popularity externalLinks{site url type}}}}`;
 
+/** Put AniList's English titles and Crunchyroll links into the cached list without rebuilding it. */
+function patch(list) {
+  if (!cache) return;
+  for (const m of list) {
+    const hit = cache.byId.get(m.idMal);
+    if (!hit) continue;
+    const { e, f } = hit;
+    const english = m.title?.english;
+    if (english && english !== e.title) {
+      const wasHead = f.title === e.title;
+      e.romaji = e.romaji || e.title; e.title = english;
+      e.search = [...e.search, ` ${normalizeTitle(english)} `];
+      if (wasHead) { f.title = english; f.letter = letterOf(english); }
+    }
+    if ((m.externalLinks || []).some((l) => /crunchyroll/i.test(l.site || ''))) e.onCrunchyroll = true;
+    e.known = true;
+  }
+}
+
 /** Fetch light AniList rows for these ids (50 a request); ids asked within a day are skipped. */
 async function enrich(malIds, { maxRequests = 4 } = {}) {
   if (MULTI) return 0;
@@ -179,8 +201,8 @@ async function enrich(malIds, { maxRequests = 4 } = {}) {
     const list = data?.Page?.media || [];
     anilist.storeLight(list);
     n += list.length;
+    patch(list);
   }
-  if (n) cache = null;
   return n;
 }
 
@@ -195,5 +217,6 @@ async function enrichBacklog(maxRequests = 30) {
 }
 
 const invalidate = () => { cache = null; };
+const notAskedRecently = (id) => Date.now() - (asked.get(id) || 0) > 86400e3;
 
-module.exports = { rebuildFranchises, browse, enrich, enrichBacklog, unknownOn, stems, invalidate };
+module.exports = { rebuildFranchises, browse, enrich, enrichBacklog, unknownOn, notAskedRecently, stems, invalidate };

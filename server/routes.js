@@ -159,14 +159,12 @@ const routes = {
     const opts = { letter: p.get('letter') || null, q: String(p.get('q') || '').slice(0, 80), show: p.get('show') || 'all', cr: p.get('cr') === '1',
       specials: p.get('specials') === '1', sort: p.get('sort') || 'az', offset: Math.max(0, num(p.get('offset')) || 0), limit: Math.min(60, num(p.get('limit')) || 30) };
     const browse = require('./browse');
-    let page = browse.browse(opts);
-    // English titles and Crunchyroll links for what is on this page, if AniList answers within 4 s.
-    const unknown = browse.unknownOn(page);
-    if (unknown.length) {
-      const fill = browse.enrich(unknown).catch(() => 0);
-      const n = await Promise.race([fill, new Promise((r) => setTimeout(() => r(0), 4000))]);
-      if (n) page = browse.browse(opts);
-    }
+    const page = browse.browse(opts);
+    // Answer at once; English titles and Crunchyroll links for what is on this page are fetched behind
+    // it, and `pending` tells the page to ask again in a few seconds to show them.
+    const unknown = browse.unknownOn(page).filter(browse.notAskedRecently);
+    if (unknown.length) browse.enrich(unknown).catch(() => 0);
+    page.pending = unknown.length > 0;
     const m = require('./state').get('manami');
     return sendJSON(res, 200, { ...page, catalog: m ? { lastUpdate: m.lastUpdate || null, loadedAt: m.loadedAt || null } : null });
   },

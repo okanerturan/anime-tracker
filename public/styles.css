@@ -2431,39 +2431,73 @@ button.status-tile { cursor: pointer; }
   .browse-letters { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   .browse-letter { flex: none; }
 }
-/* Blocks flow side by side: a show alone is one card, a franchise a framed block as wide as its
-   cards (scrolling sideways when it's wider than the page). */
-.browse-list { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: start; }
-.browse-row { display: grid; gap: var(--space-2xs); max-inline-size: 100%; min-inline-size: 0; }
-.browse-row:not(.is-single) {
-  padding: var(--space-xs);
-  border: 1px solid var(--line);
-  border-radius: calc(var(--radius-outer) + var(--space-xs));
-  background: color-mix(in oklch, var(--surface) 55%, transparent);
-}
-/* The head never makes the block wider than its cards: its text wraps to their width instead. */
-.browse-row-head { contain: inline-size; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3xs, 0.25rem) var(--space-xs); padding-inline: var(--space-3xs, 0.25rem); }
-.browse-row-head .btn { margin-inline-start: auto; }
-.browse-row-title { font-size: var(--step-0); flex: 1 1 12rem; min-inline-size: 0; }
-/* A row of posters that scrolls sideways; cards share rows (poster, title, meta) through subgrid. */
-.browse-track {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: clamp(8.5rem, 40vw, 10.5rem);
-  grid-template-rows: auto auto auto 1fr;
-  gap: 0 var(--space-s);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  padding-block: 2px var(--space-2xs);
-  scrollbar-width: thin;
-}
-.browse-track > .card { --rows: 4; scroll-snap-align: start; }
-.browse-card .card-title { font-size: var(--step--1); }
-.browse-card .card-meta { font-size: var(--step--2, 0.75rem); }
+.browse-card .card-meta { font-size: var(--step--1); }
 /* Seen: a filled tick, always shown; the poster dims a little so what's left stands out. */
 .browse-tick.is-done { opacity: 1; background: var(--good); color: oklch(0.2 0.05 160); }
 .browse-card.is-watched .media img { filter: saturate(0.7) brightness(0.8); }
 .browse-cr { place-self: end start; margin: var(--space-xs); font-size: 0.7rem; padding: 0.4em 0.55em; }
 .browse-more { block-size: 1px; }
 .browse-note { font-size: var(--step--1); }
+
+/* Browse, opened franchise: the Library's series sheet, with Mark all next to Close. */
+.series-head-tools { display: flex; align-items: center; gap: var(--space-xs); }
+
+/* Browse, list view: one line per franchise. Thumb, title and progress, a chip per entry, one action. */
+.browse-lines { display: grid; gap: 0.35rem; }
+.browse-line {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem var(--space-s);
+  padding: 0.4rem var(--space-xs);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+}
+.browse-line-thumb {
+  align-self: start;
+  inline-size: 2.5rem;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  overflow: clip;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.browse-line-thumb img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.browse-line.is-watched .browse-line-thumb img { filter: saturate(0.7) brightness(0.8); }
+.browse-line-main { display: grid; gap: 0.2rem; min-inline-size: 0; }
+.browse-line-title { justify-self: start; text-align: start; font-weight: 650; font-size: var(--step-0); color: var(--text); }
+.browse-line-meta { display: flex; align-items: center; gap: var(--space-2xs); font-size: var(--step--1); }
+.browse-cr-inline { font-size: 0.65rem; padding: 0.35em 0.5em; }
+.browse-line-bar { block-size: 4px; border-radius: 999px; background: var(--surface-2); max-inline-size: 16rem; overflow: clip; }
+.browse-line-bar::before { content: ""; display: block; block-size: 100%; inline-size: calc(var(--p, 0) * 100%); background: var(--good); }
+.browse-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.browse-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  max-inline-size: 100%;
+  padding: 0.4em 0.7em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+.browse-chip svg { inline-size: 0.9em; block-size: auto; flex: none; }
+.browse-chip svg path { fill: none; stroke: currentColor; }
+.browse-chip.is-watched { background: color-mix(in oklch, var(--good) 22%, var(--surface-2)); border-color: color-mix(in oklch, var(--good) 45%, transparent); color: var(--text); }
+.browse-chip.is-partial { border-color: var(--accent); color: var(--text); }
+.browse-chip.is-soon { border-style: dashed; }
+.browse-chip:active { scale: 0.97; }
+@media (hover: hover) and (pointer: fine) {
+  .browse-chip:hover { color: var(--text); border-color: var(--faint); }
+}
+@media (max-width: 40rem) {
+  .browse-line { grid-template-columns: 2.5rem minmax(0, 1fr); }
+  .browse-line-action { grid-column: 2; }
+}
