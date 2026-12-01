@@ -144,7 +144,7 @@ export async function openAnime(partial) {
   }).catch(() => {});
 
   function relatedCard(r) {
-    const label = r.label || { PREQUEL: 'Previous season', SEQUEL: 'Next season', PARENT: 'Main story', SIDE_STORY: 'Side story', SPIN_OFF: 'Spin-off', ALTERNATIVE: 'Alternative', SUMMARY: 'Recap' }[r.relationType] || r.relationType;
+    const label = r.label || { PREQUEL: 'Previous season', SEQUEL: 'Next season', PARENT: 'Main story', SIDE_STORY: 'Side story', SPIN_OFF: 'Spin-off', ALTERNATIVE: 'Alternative', SUMMARY: 'Recap', EARLIER: 'Earlier season', LATER: 'Later season' }[r.relationType] || r.relationType;
     const done = r.episodes && r.watched >= r.episodes;
     const progressText = r.watched ? (done ? '✓ Watched' : `${r.watched}/${r.episodes ?? '?'} watched`) : (r.inLibrary ? 'Not started' : 'Not in library');
     const open = () => openAnime({ malId: r.malId, title: r.title, image: r.image });

@@ -278,6 +278,20 @@ function getDetails(malId) {
   `).all(malId, ...RELATION_ORDER)
     .sort((a, b) => RELATION_ORDER.indexOf(a.relationType) - RELATION_ORDER.indexOf(b.relationType) || String(a.startDate).localeCompare(String(b.startDate)))
     .map((r) => ({ ...r, inLibrary: Boolean(r.inLibrary), image: images.localUrl(r.cover), cover: undefined }));
+  // Seasons further along the chain than one hop (S1 -> a movie -> S2: AniList stores S2 only on the
+  // movie), as earlier or later seasons by start date. Movies and specials are only shown when direct.
+  {
+    const direct = new Set(relations.map((r) => r.malId));
+    const self = db.prepare('SELECT start_date FROM media WHERE mal_id = ?').get(malId)?.start_date || '';
+    const watchedStmt = db.prepare('SELECT COUNT(*) AS n FROM episode_sync WHERE mal_id = ? AND watched = 1');
+    const more = seriesWalk(malId).filter((id) => id !== malId && !direct.has(id))
+      .map((id) => db.prepare('SELECT mal_id, title, title_english, format, status, episodes, start_date, cover_url FROM media WHERE mal_id = ?').get(id))
+      .filter((m) => m && ['TV', 'TV_SHORT', 'ONA'].includes(m.format) && m.start_date)
+      .map((m) => ({ malId: m.mal_id, relationType: self && m.start_date < self ? 'EARLIER' : 'LATER', title: m.title_english || m.title,
+        format: m.format, status: m.status, episodes: m.episodes, startDate: m.start_date, image: images.localUrl(m.cover_url),
+        inLibrary: isInLibrary(m.mal_id), watched: watchedStmt.get(m.mal_id).n }));
+    relations.push(...more.sort((a, b) => String(a.startDate).localeCompare(String(b.startDate))));
+  }
   const crlinks = require('./crlinks');
   const series = crlinks.seriesFor(malId);
   const name = anime.title_english || media.title_english || anime.title || media.title || '';
@@ -537,18 +551,38 @@ function importMalList(entries) {
  * shows the seasons you haven't added (a new season out, a movie) beside yours. Same joins as the
  * Library's stacks. Spin-offs and music videos are left out.
  */
-function seriesEntries(malId) {
-  const SERIES = "('SEQUEL','PREQUEL','PARENT','SIDE_STORY','SUMMARY','COMPILATION','CONTAINS','ALTERNATIVE')";
+const SERIES_REL = "('SEQUEL','PREQUEL','PARENT','SIDE_STORY','SUMMARY','COMPILATION','CONTAINS','ALTERNATIVE')";
+/** Every entry reachable from a show over series relations (stored in either direction), the show first. */
+function seriesWalk(malId, max = 60) {
   const seen = new Set([malId]); const queue = [malId];
-  const edges = db.prepare(`SELECT related_mal_id AS id FROM media_relation WHERE mal_id = ? AND relation_type IN ${SERIES}
-    UNION SELECT mal_id AS id FROM media_relation WHERE related_mal_id = ? AND relation_type IN ${SERIES}`);
-  while (queue.length && seen.size < 60) {
+  const edges = db.prepare(`SELECT related_mal_id AS id FROM media_relation WHERE mal_id = ? AND relation_type IN ${SERIES_REL}
+    UNION SELECT mal_id AS id FROM media_relation WHERE related_mal_id = ? AND relation_type IN ${SERIES_REL}`);
+  while (queue.length && seen.size < max) {
     const id = queue.shift();
     for (const e of edges.all(id, id)) if (!seen.has(e.id)) { seen.add(e.id); queue.push(e.id); }
   }
+  return [...seen];
+}
+
+/**
+ * Entries of a show's series whose relations were never fetched (known only as someone's sequel):
+ * the chain may go on past them (S1 -> movie -> S2 is stored on the movie). Each is asked for once
+ * an hour at most.
+ */
+const gapAsked = new Map();
+function seriesGaps(malId, limit = 10) {
+  const now = Date.now();
+  const stmt = db.prepare('SELECT is_full FROM media WHERE mal_id = ?');
+  const out = seriesWalk(malId).filter((id) => { const m = stmt.get(id); return m && !m.is_full && !(gapAsked.get(id) > now - 3600000); }).slice(0, limit);
+  for (const id of out) gapAsked.set(id, now);
+  return out;
+}
+
+function seriesEntries(malId) {
+  const seen = seriesWalk(malId);
   const mine = new Set(db.prepare('SELECT mal_id FROM watchlist').all().map((r) => r.mal_id));
   const get = db.prepare('SELECT mal_id, title, title_english, format, status, episodes, start_date, cover_url, next_airing_episode FROM media WHERE mal_id = ?');
-  return [...seen].map((id) => get.get(id)).filter((m) => m && m.format !== 'MUSIC').map((m) => ({
+  return seen.map((id) => get.get(id)).filter((m) => m && m.format !== 'MUSIC').map((m) => ({
     malId: m.mal_id, title: m.title, titleEnglish: m.title_english, format: m.format, status: m.status, totalEpisodes: m.episodes,
     releaseDate: m.start_date, imageUrl: images.localUrl(m.cover_url), inLibrary: mine.has(m.mal_id),
     aired: airedCount(m)
@@ -556,7 +590,7 @@ function seriesEntries(malId) {
 }
 
 module.exports = {
-  seriesEntries,
+  seriesEntries, seriesGaps,
   unmarkEpisodes,
   repairUnreleasedWatches,
   acceptOddProgress,

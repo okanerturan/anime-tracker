@@ -24,6 +24,25 @@ function requireClientHeader(req) {
   if (value !== 'extension' && value !== 'app') { const e = new Error('missing X-Tracker-Client header'); e.status = 403; throw e; }
 }
 
+/**
+ * Fetch the entries of a show's series whose relations were never fetched (a few rounds: each one
+ * fetched can reveal the next, S1 -> movie -> S2), so every season shows, not only direct neighbours.
+ */
+async function fillSeries(malId) {
+  // The sheet waits at most 4 s; a slow AniList finishes in the background for the next open.
+  let timer;
+  await Promise.race([fillRounds(malId), new Promise((r) => { timer = setTimeout(r, 4000); })]);
+  clearTimeout(timer);
+}
+async function fillRounds(malId) {
+  for (let round = 0; round < 3; round += 1) {
+    const gaps = library.seriesGaps(malId);
+    if (!gaps.length) return;
+    const r = await anilist.fetchFullByMalIds(gaps).catch(() => null);
+    if (!r || r.queued || r.deferred) return;
+  }
+}
+
 const routes = {
   'GET /api/watchlist': (req, res, url) => sendJSON(res, 200, library.getWatchlist(url.searchParams.get('sort') || 'release_desc')),
   'GET /api/anime': async (req, res, url) => {
@@ -32,11 +51,19 @@ const routes = {
     const a = library.getAnime(num(url.searchParams.get('malId')));
     return a ? sendJSON(res, 200, a) : sendJSON(res, 404, { error: 'not in library' });
   },
-  'GET /api/anime/details': (req, res, url) => sendJSON(res, 200, library.getDetails(num(url.searchParams.get('malId')))),
+  'GET /api/anime/details': async (req, res, url) => {
+    const malId = num(url.searchParams.get('malId'));
+    await fillSeries(malId);
+    return sendJSON(res, 200, library.getDetails(malId));
+  },
+  'GET /api/series': async (req, res, url) => {
+    const malId = Number(url.searchParams.get('malId'));
+    await fillSeries(malId);
+    return sendJSON(res, 200, library.seriesEntries(malId));
+  },
   'GET /api/watchlist-episodes': (req, res) => sendJSON(res, 200, library.getAllEpisodes()),
   'GET /api/thumbnails': (req, res, url) => sendJSON(res, 200, library.getEpisodes(num(url.searchParams.get('malId')))),
 
-  'GET /api/series': (req, res, url) => sendJSON(res, 200, library.seriesEntries(Number(url.searchParams.get('malId')))),
   'POST /api/watchlist/add': async (req, res) => {
     requireClientHeader(req);
     const body = await parseBody(req);

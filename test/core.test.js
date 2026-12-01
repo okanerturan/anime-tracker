@@ -1046,3 +1046,14 @@ test('an old Crunchyroll slug link alone still gets searched, and a related seas
   db.prepare("INSERT OR REPLACE INTO episode_sync (mal_id, episode_number, title, watched) VALUES (9301, 13, 'Familia Myth', 0)").run();
   assert.deepEqual(crunchyroll.wantedSeriesSeasons(50).find((w) => w.malId === 9301), { malId: 9301, seriesId: 'G6DQN9KGR' }, 'its seasons get fetched for exact links');
 });
+
+test('the detail sheet lists seasons past a movie in the chain (S1 -> movie -> S2) as later seasons', () => {
+  media({ mal_id: 9971, title: 'Goblin Slayer', format: 'TV', start_date: '2018-10-07' });
+  media({ mal_id: 9972, title: 'Goblin Slayer: Goblin\'s Crown', format: 'MOVIE', start_date: '2020-02-01' });
+  media({ mal_id: 9973, title: 'Goblin Slayer II', format: 'TV', start_date: '2023-10-03', status: 'FINISHED', episodes: 12 });
+  relate(9971, 9972, 'SEQUEL');
+  relate(9972, 9973, 'SEQUEL');
+  const d = library.getDetails(9971);
+  assert.deepEqual(d.relations.map((r) => [r.malId, r.relationType]), [[9972, 'SEQUEL'], [9973, 'LATER']]);
+  assert.deepEqual(library.getDetails(9973).relations.map((r) => [r.malId, r.relationType]), [[9971, 'EARLIER']], 'and back from S2 (relation stored only on the movie)');
+});
