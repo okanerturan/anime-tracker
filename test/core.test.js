@@ -1030,3 +1030,19 @@ test('episode links per audio: each language\'s link is kept, and you get the on
   db.prepare("INSERT INTO cr_history (episode_id, season_id, series_title, season_title, episode_number, date_played, mal_id, mal_episode, applied) VALUES ('GE00098012JAJP', 'GS00098010JAJP', 'Two Audios', 'S1', 2, '2026-11-21T20:00:00Z', 9801, 2, 1)").run();
   assert.match(url(), /JAJP$/, 'you switched to the sub: links follow your latest play');
 });
+
+test('an old Crunchyroll slug link alone still gets searched, and a related season\'s series id wins over it', () => {
+  const slug = JSON.stringify([{ site: 'Crunchyroll', url: 'https://www.crunchyroll.com/is-it-wrong-to-try-to-pick-up-girls-in-a-dungeon' }]);
+  addShow(9301, 'Dungeon ni Deai', { title_english: 'Is It Wrong to Try to Pick Up Girls in a Dungeon?', external_links: slug, status: 'FINISHED', episodes: 13 });
+  addShow(9302, 'Dungeon ni Deai II', { title_english: 'Is It Wrong to Try to Pick Up Girls in a Dungeon? II', external_links: slug, status: 'FINISHED', episodes: 12 });
+  relate(9301, 9302, 'SEQUEL');
+  assert.equal(crlinks.seriesFor(9301).id, undefined, 'a slug gives the page, not an id');
+  assert.ok(crlinks.seriesFor(9301).url, 'the page link is still there for Play');
+  assert.ok(crlinks.wanted(400).some((w) => w.malId === 9301), 'searched for the id');
+  crlinks.applyResults([{ malId: 9301, candidates: [{ id: 'G6DQN9KGR', title: 'Is It Wrong to Try to Pick Up Girls in a Dungeon?' }] }]);
+  assert.equal(crlinks.seriesFor(9301).id, 'G6DQN9KGR');
+  assert.equal(crlinks.seriesFor(9302).id, 'G6DQN9KGR', 'the sequel borrows it instead of its own slug');
+  assert.ok(!crlinks.wanted(400).some((w) => w.malId === 9302), 'and is not searched for');
+  db.prepare("INSERT OR REPLACE INTO episode_sync (mal_id, episode_number, title, watched) VALUES (9301, 13, 'Familia Myth', 0)").run();
+  assert.deepEqual(crunchyroll.wantedSeriesSeasons(50).find((w) => w.malId === 9301), { malId: 9301, seriesId: 'G6DQN9KGR' }, 'its seasons get fetched for exact links');
+});

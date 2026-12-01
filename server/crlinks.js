@@ -38,9 +38,12 @@ function ownSeries(malId) {
 /** Series id for a show, borrowing a related TV season's series when it has none of its own. */
 function seriesFor(malId) {
   const own = ownSeries(malId);
-  if (own) return own;
+  if (own?.id) return own;
+  // An old-style link (crunchyroll.com/<slug>) opens the page but gives no series id, and without an
+  // id the extension can't fetch the seasons (so no exact episode links): a related season's id wins.
   const m = mediaStmt.get(malId);
-  if (m && !TV.includes(m.format)) return null; // movies and OVAs are usually separate entries on Crunchyroll
+  if (m && !TV.includes(m.format)) return own; // movies and OVAs are usually separate entries on Crunchyroll
+  let fallback = own; // a page link (old slug), this show's own first, else the nearest related one's
   const seen = new Set([malId]);
   let frontier = [malId];
   for (let depth = 0; depth < 4 && frontier.length; depth += 1) {
@@ -50,13 +53,14 @@ function seriesFor(malId) {
         if (seen.has(n)) continue;
         seen.add(n);
         const found = ownSeries(n);
-        if (found) return { ...found, source: 'franchise' };
+        if (found?.id) return { ...found, source: 'franchise' };
+        if (found && !fallback) fallback = { ...found, source: 'franchise' };
         next.push(n);
       }
     }
     frontier = next;
   }
-  return null;
+  return fallback;
 }
 
 /** True once the extension searched Crunchyroll for this show and found nothing. */
@@ -93,7 +97,8 @@ function wanted(limit = 25) {
   for (const c of candidates) {
     if (seen.has(c.malId) || !c.title) continue;
     seen.add(c.malId);
-    if (ownSeries(c.malId)) continue;
+    // Search unless an id is known (an old slug link alone still needs the search to find the id).
+    if (seriesFor(c.malId)?.id) continue;
     out.push({ malId: c.malId, query: c.title.slice(0, 100) });
     if (out.length >= limit) break;
   }
