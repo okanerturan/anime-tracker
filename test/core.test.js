@@ -1057,3 +1057,11 @@ test('the detail sheet lists seasons past a movie in the chain (S1 -> movie -> S
   assert.deepEqual(d.relations.map((r) => [r.malId, r.relationType]), [[9972, 'SEQUEL'], [9973, 'LATER']]);
   assert.deepEqual(library.getDetails(9973).relations.map((r) => [r.malId, r.relationType]), [[9971, 'EARLIER']], 'and back from S2 (relation stored only on the movie)');
 });
+
+test('the refresh cycle finds unfetched entries in library shows\' season chains, once a day each', () => {
+  addShow(9981, 'Chain S1', { start_date: '2018-01-01' });
+  db.prepare("INSERT OR REPLACE INTO media (mal_id, title, format, status, is_full) VALUES (9982, 'Chain Movie', 'MOVIE', 'FINISHED', 0)").run();
+  relate(9981, 9982, 'SEQUEL');
+  assert.ok(library.libraryChainGaps(1000).includes(9982));
+  assert.ok(!library.libraryChainGaps(1000).includes(9982), 'not asked again the same day');
+});

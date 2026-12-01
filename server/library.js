@@ -578,6 +578,27 @@ function seriesGaps(malId, limit = 10) {
   return out;
 }
 
+/**
+ * The same gaps across every library show's series, for the refresh cycle: shows nobody opens still
+ * get their whole chain. Each entry at most once a day (one AniList never returns isn't asked forever).
+ */
+function libraryChainGaps(limit = 100) {
+  const now = Date.now();
+  const stmt = db.prepare('SELECT is_full FROM media WHERE mal_id = ?');
+  const out = new Set();
+  for (const { mal_id: id } of db.prepare('SELECT mal_id FROM watchlist').all()) {
+    for (const x of seriesWalk(id)) {
+      if (out.has(x) || gapAsked.get(x) > now - 86400000) continue;
+      const m = stmt.get(x);
+      if (m && !m.is_full) out.add(x);
+      if (out.size >= limit) break;
+    }
+    if (out.size >= limit) break;
+  }
+  for (const x of out) gapAsked.set(x, now);
+  return [...out];
+}
+
 function seriesEntries(malId) {
   const seen = seriesWalk(malId);
   const mine = new Set(db.prepare('SELECT mal_id FROM watchlist').all().map((r) => r.mal_id));
@@ -590,7 +611,7 @@ function seriesEntries(malId) {
 }
 
 module.exports = {
-  seriesEntries, seriesGaps,
+  seriesEntries, seriesGaps, libraryChainGaps,
   unmarkEpisodes,
   repairUnreleasedWatches,
   acceptOddProgress,

@@ -151,6 +151,15 @@ async function refreshCycle() {
     `).all().map((r) => r.id);
     if (stale.length) await anilist.fetchFullByMalIds(stale);
     summary.metadataRefreshed = stale.length;
+    // Seasons linked only through an entry never fetched (S1 -> movie -> S2 is stored on the movie):
+    // fetch those, a few rounds, since each can reveal the next.
+    for (let round = 0; round < 3; round += 1) {
+      const gaps = library.libraryChainGaps(100);
+      if (!gaps.length) break;
+      const r = await anilist.fetchFullByMalIds(gaps);
+      summary.metadataRefreshed += gaps.length;
+      if (r?.queued || r?.deferred) break;
+    }
 
     state.phase = 'episodes';
     const need = db.prepare(`
