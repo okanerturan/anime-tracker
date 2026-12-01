@@ -28,6 +28,8 @@ It's built around a real account: about 3,800 Crunchyroll history entries going 
 
 **Show details.** Play next at the top, then synopsis, genres, score, runtime (or time left), your star rating, hold and drop, every episode with its still and a Play button (watched ones fold away behind a count, so a 148-episode show opens on what's next; for an airing show, the next episode shows when it airs and the rest wait in one line), the rest of the franchise with your progress on each and one-tap Add, and "More like this": what AniList users who liked the show recommend. When a season is finished the panel offers the next one, following AniList's sequel links through OVAs to the real next TV season. "Where to watch" lists the official services AniList knows about, plus a direct Crunchyroll series link found through your history, AniList, or Crunchyroll's own search.
 
+**Browse.** Every anime, about 15,600 of them, A to Z. A show on its own is one card; a franchise is one block with its seasons, movies and OVAs in release order, so a gap is easy to spot. Tick anything you've seen anywhere (or mark a whole franchise at once, with Undo), and filter to what you haven't started, what you started and didn't finish, what you've seen all of, what's in your library, or what's on Crunchyroll. Search covers every title and alias. The list comes from the [anime-offline-database](https://github.com/manami-project/anime-offline-database), loaded weekly, with AniList filling in shows newer than the file and English titles.
+
 **Discover.** At the top, this season's airing anime scored against what you actually finish (continuations of your shows first). Below that, Recommendations for shows you haven't watched, built from AniList's community recommendations of the shows you engaged with most. A show you finished counts for more than one you sampled for two episodes, recent watching counts for more than something from 2019, and your star ratings scale it further: five stars counts double, one or two stars count against. Filters for length, "on Crunchyroll" and release year; a Crunchyroll link on the poster when it's there; Hide with Undo. Sequels of things you've seen are left out on purpose. The list is precomputed in the background, so the page opens instantly.
 
 **Insights.** This year so far against your biggest year, this week against last week, your watch streak, hours watched, completion rate, when you watch (by hour and weekday, in your timezone), your biggest binge days, top shows, what you finish by genre, and the genres and themes you keep coming back to. Crunchyroll's bulk "mark as watched" button stamps hundreds of episodes within seconds of each other; those are counted in the totals but kept out of the habit charts, and an episode watched in several dubs counts once. Your years is a year in review for every year you've watched: hours, episodes, shows, the busiest month and your five most-watched shows. At the bottom, Recently watched is your history by day, one row per episode, and both it and the Library export to CSV for spreadsheets.
@@ -43,7 +45,7 @@ It's built around a real account: about 3,800 Crunchyroll history entries going 
   </tr>
 </table>
 
-**Search and keyboard.** Search ignores punctuation and knows the nicknames AniList lists, so "jjk", "re zero" and "returners magic" all find their shows, in the Library filter and in ⌘K / Ctrl+K, which opens any show by name (or searches AniList) and also runs commands like sync, calendar, import, review or theme; `/` jumps to search, 1–5 switch tabs, `?` lists them all.
+**Search and keyboard.** Search ignores punctuation and knows the nicknames AniList lists, so "jjk", "re zero" and "returners magic" all find their shows, in the Library filter and in ⌘K / Ctrl+K, which opens any show by name (or searches AniList) and also runs commands like sync, calendar, import, review or theme; `/` jumps to search, 1–6 switch tabs, `?` lists them all.
 
 **Airing calendar.** The Sync page has a private calendar link to subscribe to in Google Calendar, Apple Calendar or Outlook: each airing show's next episode at its real time plus the following weeks, refreshed every few hours (shows on hold or dropped are left out). The link is a long random secret you can replace at any time; it reveals titles and air times, nothing else.
 
@@ -168,6 +170,8 @@ server/
   sources/anilist.js   rate-limited AniList GraphQL client
   sources/jikan.js     Jikan fallback with a circuit breaker
   sources/idmap.js     weekly MAL to AniList/Kitsu/TMDB/TVDB id map (Fribb's anime-lists)
+  sources/manami.js    weekly list of every anime (manami-project's anime-offline-database)
+  browse.js            the Browse tab: franchises, filters, English titles from AniList
 public/                web app: vanilla JS modules, no build step
 extension/             Chrome extension
 worker/                the redirect at the tracker's old workers.dev address, and the front Worker
@@ -209,7 +213,7 @@ The frontend is plain HTML, CSS and JavaScript modules. The stylesheet leans on 
 
 ## Disclaimer
 
-Tsuzuku is a personal project, not affiliated with or endorsed by Crunchyroll, AniList or MyAnimeList. It only reads your own account's data through your own browser session. Metadata comes from AniList and Jikan under their respective terms. Episode titles, air dates and stills also come from [TMDB](https://www.themoviedb.org/) and [Kitsu](https://kitsu.app/), and show ids are matched with [Fribb's anime-lists](https://github.com/Fribb/anime-lists). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Tsuzuku is a personal project, not affiliated with or endorsed by Crunchyroll, AniList or MyAnimeList. It only reads your own account's data through your own browser session. Metadata comes from AniList and Jikan under their respective terms. Episode titles, air dates and stills also come from [TMDB](https://www.themoviedb.org/) and [Kitsu](https://kitsu.app/), and show ids are matched with [Fribb's anime-lists](https://github.com/Fribb/anime-lists). The Browse list is built from the [anime-offline-database](https://github.com/manami-project/anime-offline-database) by manami-project, made available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) (individual contents under the Database Contents License). This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## License
 

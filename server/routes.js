@@ -48,7 +48,12 @@ const routes = {
   'GET /api/anime': async (req, res, url) => {
     // ?refresh=1 fetches full AniList metadata first (queued for the browser relay when AniList blocks us).
     if (url.searchParams.get('refresh') === '1') await anilist.fetchFullByMalIds([num(url.searchParams.get('malId'))]).catch(() => {});
-    const a = library.getAnime(num(url.searchParams.get('malId')));
+    let a = library.getAnime(num(url.searchParams.get('malId')));
+    // A show we only know from the Browse catalog: fetch it from AniList first.
+    if (!a && num(url.searchParams.get('malId'))) {
+      await anilist.fetchFullByMalIds([num(url.searchParams.get('malId'))]).catch(() => {});
+      a = library.getAnime(num(url.searchParams.get('malId')));
+    }
     return a ? sendJSON(res, 200, a) : sendJSON(res, 404, { error: 'not in library' });
   },
   'GET /api/anime/details': async (req, res, url) => {
@@ -132,6 +137,38 @@ const routes = {
     insights.invalidate(); // it now counts toward your taste and its franchise leaves Discover
     sync.enqueue(malId); // fill in titles + thumbnails in the background
     return sendJSON(res, 200, result);
+  },
+  // Browse: "Mark all watched" on a franchise row. One AniList round for all of them, then each is
+  // marked like "Seen it"; unreleased ones are skipped. The result lists what changed, for Undo.
+  'POST /api/anime/watched-elsewhere-batch': async (req, res) => {
+    requireClientHeader(req);
+    const body = await parseBody(req);
+    const ids = (Array.isArray(body.malIds) ? body.malIds : []).map(num).filter(Boolean).slice(0, 60);
+    if (!ids.length) return sendJSON(res, 400, { error: 'malIds required' });
+    await anilist.fetchFullByMalIds(ids).catch(() => {});
+    const done = []; const skipped = [];
+    for (const id of ids) {
+      try { done.push(library.markWatchedElsewhere(id)); sync.enqueue(id); }
+      catch (err) { skipped.push({ malId: id, reason: err.message }); }
+    }
+    insights.invalidate();
+    return sendJSON(res, 200, { ok: true, done, skipped });
+  },
+  'GET /api/browse': async (req, res, url) => {
+    const p = url.searchParams;
+    const opts = { letter: p.get('letter') || null, q: String(p.get('q') || '').slice(0, 80), show: p.get('show') || 'all', cr: p.get('cr') === '1',
+      specials: p.get('specials') === '1', sort: p.get('sort') || 'az', offset: Math.max(0, num(p.get('offset')) || 0), limit: Math.min(60, num(p.get('limit')) || 30) };
+    const browse = require('./browse');
+    let page = browse.browse(opts);
+    // English titles and Crunchyroll links for what is on this page, if AniList answers within 4 s.
+    const unknown = browse.unknownOn(page);
+    if (unknown.length) {
+      const fill = browse.enrich(unknown).catch(() => 0);
+      const n = await Promise.race([fill, new Promise((r) => setTimeout(() => r(0), 4000))]);
+      if (n) page = browse.browse(opts);
+    }
+    const m = require('./state').get('manami');
+    return sendJSON(res, 200, { ...page, catalog: m ? { lastUpdate: m.lastUpdate || null, loadedAt: m.loadedAt || null } : null });
   },
   'POST /api/episode/unmark': async (req, res) => {
     requireClientHeader(req);

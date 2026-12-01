@@ -2405,3 +2405,65 @@ button.status-tile { cursor: pointer; }
 /* A season of the series you haven't added: dimmer poster, dashed edge, until you add it. */
 .series-cards > .card.is-missing { border-style: dashed; }
 .series-cards > .card.is-missing .media > img { filter: saturate(0.6) brightness(0.75); }
+
+/* ---------- Browse: every anime, a row per franchise ---------- */
+/* Letters: one line that scrolls sideways on a phone, wraps on a wide screen. */
+.browse-letters { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.browse-letter {
+  min-inline-size: 2.25rem;
+  min-block-size: 2.25rem;
+  padding-inline: 0.4em;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.browse-letter[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.browse-letter:disabled { opacity: 0.35; cursor: default; }
+.browse-letter:active:not(:disabled) { scale: 0.96; }
+@media (hover: hover) and (pointer: fine) {
+  .browse-letter:hover:not(:disabled, [aria-pressed="true"]) { color: var(--text); border-color: var(--faint); }
+}
+@media (max-width: 40rem) {
+  .browse-letters { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .browse-letter { flex: none; }
+}
+/* Blocks flow side by side: a show alone is one card, a franchise a framed block as wide as its
+   cards (scrolling sideways when it's wider than the page). */
+.browse-list { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: start; }
+.browse-row { display: grid; gap: var(--space-2xs); max-inline-size: 100%; min-inline-size: 0; }
+.browse-row:not(.is-single) {
+  padding: var(--space-xs);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius-outer) + var(--space-xs));
+  background: color-mix(in oklch, var(--surface) 55%, transparent);
+}
+/* The head never makes the block wider than its cards: its text wraps to their width instead. */
+.browse-row-head { contain: inline-size; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3xs, 0.25rem) var(--space-xs); padding-inline: var(--space-3xs, 0.25rem); }
+.browse-row-head .btn { margin-inline-start: auto; }
+.browse-row-title { font-size: var(--step-0); flex: 1 1 12rem; min-inline-size: 0; }
+/* A row of posters that scrolls sideways; cards share rows (poster, title, meta) through subgrid. */
+.browse-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(8.5rem, 40vw, 10.5rem);
+  grid-template-rows: auto auto auto 1fr;
+  gap: 0 var(--space-s);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding-block: 2px var(--space-2xs);
+  scrollbar-width: thin;
+}
+.browse-track > .card { --rows: 4; scroll-snap-align: start; }
+.browse-card .card-title { font-size: var(--step--1); }
+.browse-card .card-meta { font-size: var(--step--2, 0.75rem); }
+/* Seen: a filled tick, always shown; the poster dims a little so what's left stands out. */
+.browse-tick.is-done { opacity: 1; background: var(--good); color: oklch(0.2 0.05 160); }
+.browse-card.is-watched .media img { filter: saturate(0.7) brightness(0.8); }
+.browse-cr { place-self: end start; margin: var(--space-xs); font-size: 0.7rem; padding: 0.4em 0.55em; }
+.browse-more { block-size: 1px; }
+.browse-note { font-size: var(--step--1); }

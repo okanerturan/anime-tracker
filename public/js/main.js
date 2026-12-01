@@ -7,14 +7,15 @@ import { h, fill, relTime, icon, toast } from './ui.js';
 import { closeDrawer, openAnime } from './drawer.js';
 import * as upnext from './views/upnext.js';
 import * as library from './views/library.js';
+import * as browse from './views/browse.js';
 import * as discover from './views/discover.js';
 import * as insights from './views/insights.js';
 import * as sync from './views/sync.js';
 import * as account from './views/account.js';
 import * as connect from './views/connect.js';
 
-const VIEWS = { 'up-next': upnext, library, discover, insights, sync, account, connect };
-const VIEW_NAMES = { 'up-next': 'Up Next', library: 'Library', discover: 'Discover', insights: 'Insights', sync: 'Sync', account: 'Account', connect: 'Connect' };
+const VIEWS = { 'up-next': upnext, library, browse, discover, insights, sync, account, connect };
+const VIEW_NAMES = { 'up-next': 'Up Next', library: 'Library', browse: 'Browse', discover: 'Discover', insights: 'Insights', sync: 'Sync', account: 'Account', connect: 'Connect' };
 const view = document.getElementById('view');
 
 async function route({ refresh = false } = {}) {
@@ -75,8 +76,8 @@ document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^(input|textarea|select)$/i.test(document.activeElement?.tagName || '')) return;
   if (e.key === '?') { e.preventDefault(); const help = document.getElementById('help'); if (!help.open) help.showModal(); return; }
-  // 1-5 switch tabs (when no dialog is open).
-  const tab = { 1: 'up-next', 2: 'library', 3: 'discover', 4: 'insights', 5: 'sync' }[e.key];
+  // 1-6 switch tabs (when no dialog is open; 6 is Browse, added last).
+  const tab = { 1: 'up-next', 2: 'library', 3: 'discover', 4: 'insights', 5: 'sync', 6: 'browse' }[e.key];
   if (tab && !document.querySelector('dialog[open]')) { e.preventDefault(); location.hash = `#/${tab}`; return; }
   if (e.key !== '/' || document.querySelector('dialog[open]')) return;
   e.preventDefault();

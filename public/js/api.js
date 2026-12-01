@@ -43,6 +43,8 @@ export const api = {
   // Undo helper: put back the hold/drop state an action cleared (no-op when there was none).
   restoreListStatus: (malId, status) => (status ? post('/api/anime/list-status', { malId, status }) : Promise.resolve()),
   watchedElsewhere: (malId) => post('/api/anime/watched-elsewhere', { malId }),
+  watchedElsewhereBatch: (malIds) => post('/api/anime/watched-elsewhere-batch', { malIds }),
+  browse: (o) => request(`/api/browse?${new URLSearchParams(Object.entries({ letter: o.letter || '', q: o.q || '', show: o.show || 'all', cr: o.cr ? '1' : '', specials: o.specials ? '1' : '', sort: o.sort || 'az', offset: String(o.offset || 0), limit: String(o.limit || 30) }).filter(([, v]) => v !== ''))}`),
   setListStatus: (malId, status) => post('/api/anime/list-status', { malId, status }),
   setListStatusBatch: (malIds, status) => post('/api/anime/list-status-batch', { malIds, status }),
   setRating: (malId, rating) => post('/api/anime/rating', { malId, rating }),

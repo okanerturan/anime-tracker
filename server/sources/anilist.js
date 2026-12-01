@@ -161,7 +161,8 @@ function mediaRow(m, isFull) {
     next_airing_episode: isFull ? m.nextAiringEpisode?.episode ?? null : null,
     next_airing_at: isFull ? m.nextAiringEpisode?.airingAt ?? null : null,
     streaming_episodes: isFull ? JSON.stringify(m.streamingEpisodes || []) : null,
-    external_links: isFull ? JSON.stringify((m.externalLinks || []).filter((l) => l.type === 'STREAMING').map((l) => ({ site: l.site, url: l.url, language: l.language }))) : null,
+    // Light rows keep the links too when the query asked for them (search results, Browse).
+    external_links: isFull || m.externalLinks ? JSON.stringify((m.externalLinks || []).filter((l) => l.type === 'STREAMING').map((l) => ({ site: l.site, url: l.url, language: l.language }))) : null,
     // Search aliases: keep short Latin-alphabet ones ("JJK", "SnK", "Mushoku Tensei"); other scripts can't be typed here anyway.
     synonyms: isFull ? JSON.stringify((m.synonyms || []).filter((x) => x && x.length <= 100 && /^[\x20-\x7E\u00C0-\u017F]+$/.test(x)).slice(0, 8)) : null,
     description: isFull && m.description ? m.description.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim() : null,

@@ -75,6 +75,31 @@ CREATE TABLE IF NOT EXISTS catalog_idmap (
   updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Every anime we can browse (the Browse tab): manami-project's anime-offline-database, entries with
+-- both a MyAnimeList and an AniList id, topped up from AniList for shows newer than that file.
+-- related: MAL ids it links to (any kind); strong: its sequels, prequels and parent when AniList said so;
+-- franchise_id: the group it is shown in (browse.js).
+CREATE TABLE IF NOT EXISTS catalog_anime (
+  mal_id INTEGER PRIMARY KEY,
+  anilist_id INTEGER,
+  title TEXT NOT NULL,
+  synonyms TEXT,
+  format TEXT,
+  episodes INTEGER,
+  status TEXT,
+  season TEXT,
+  year INTEGER,
+  duration INTEGER,
+  picture TEXT,
+  score REAL,
+  related TEXT,
+  strong TEXT,
+  franchise_id INTEGER,
+  source TEXT,
+  loaded_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_catalog_anime_franchise ON catalog_anime(franchise_id);
+
 -- AniList metadata for any title we know about (library, relations, recommendations)
 CREATE TABLE IF NOT EXISTS media (
   mal_id INTEGER PRIMARY KEY,
@@ -282,7 +307,7 @@ const LEGACY_EPISODE_COLUMNS = [['image_source', 'image_source TEXT'], ['image_u
 // recommendations, the image index, AniList job queues, Crunchyroll season fetch times) lives in
 // one catalog file; everything about a person lives in their account file. Single-user mode keeps
 // all of it in one file, as before.
-const CATALOG_TABLES = new Set(['media', 'media_relation', 'media_rec', 'image_cache', 'cr_season_fetch', 'anilist_relay', 'anilist_pending_ids', 'catalog_state', 'catalog_jobs', 'catalog_lease', 'catalog_waiters', 'cr_series_claims', 'cr_season_claims', 'catalog_episodes', 'catalog_episode_links', 'catalog_idmap', 'catalog_episode_fetch']);
+const CATALOG_TABLES = new Set(['media', 'media_relation', 'media_rec', 'image_cache', 'cr_season_fetch', 'anilist_relay', 'anilist_pending_ids', 'catalog_state', 'catalog_jobs', 'catalog_lease', 'catalog_waiters', 'cr_series_claims', 'cr_season_claims', 'catalog_episodes', 'catalog_episode_links', 'catalog_idmap', 'catalog_episode_fetch', 'catalog_anime']);
 
 /** The table a CREATE TABLE / CREATE INDEX statement is about. */
 function tableOf(statement) {

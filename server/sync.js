@@ -182,6 +182,9 @@ async function refreshCycle() {
     try { await require('./insights').recommendations({ refresh: true }); summary.recommendationsWarmed = true; } catch (err) { summary.recommendationsError = String(err.message || err); }
     // Cross-site ids for the episode sources (weekly; a failed download keeps the old map).
     try { const r = await require('./sources/idmap').refresh(); if (r.status !== 'fresh') summary.idmap = r; } catch {}
+    // Every anime for the Browse tab (weekly), then English titles for a few thousand entries a cycle.
+    try { const r = await require('./sources/manami').refresh(); if (r.status !== 'fresh') summary.catalog = r; } catch {}
+    try { const n = await require('./browse').enrichBacklog(30); if (n) summary.catalogEnriched = n; } catch {}
     // Seasons that haven't aired can't have watched episodes (old import leftovers).
     try { const r = require('./library').repairUnreleasedWatches(); if (r.episodes) summary.unreleasedRepaired = r; } catch {}
     // Discover's season row: refresh here so a visitor never waits on AniList (the 12 h cache decides).
