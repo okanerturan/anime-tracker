@@ -184,6 +184,13 @@ async function openSeries(top, members) {
   sheet.showModal();
 }
 
+// Esc folds an open fan back up (it stays folded until the pointer leaves that stack).
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  const open = document.querySelector('.card.is-stack:hover');
+  if (open) open.dataset.folded = '';
+});
+
 /** `inSeries`: with "Group seasons" on, how many library entries share this card's series. */
 function card(x, inSeries = 1, eager = false, behind = [], openStack = null, shownTitle = null) {
   const aired = x.airedEpisodes ?? x.episodesCount;
@@ -247,13 +254,30 @@ function card(x, inSeries = 1, eager = false, behind = [], openStack = null, sho
   if (inSeries > 1) {
     el.prepend(
       // --k: how far back the layer sits (1 is the nearest); the furthest comes first in the page.
-      h('div', { class: 'stack-deck', 'aria-hidden': 'true' }, behind.map((src, i) => h('span', { style: { '--k': String(i + 1) } }, h('img', { src, alt: '', loading: 'lazy', decoding: 'async' }))).reverse()),
+      // Each fanned poster is that entry: a click opens it. Mouse only (the deck is hidden from screen
+      // readers and keyboards, which open the stack's sheet with every entry instead).
+      h('div', { class: 'stack-deck', 'aria-hidden': 'true' }, behind.map((y, i) => {
+        const b = h('button', { type: 'button', tabindex: '-1', class: 'stack-card', title: y.title, style: { '--k': String(i + 1) } },
+          h('img', { src: y.image, alt: '', loading: 'lazy', decoding: 'async' }));
+        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); delete el.dataset.folded; openAnime({ malId: y.malId, title: y.title, image: y.image }); });
+        return b;
+      }).reverse()),
       h('div', { class: 'stack-face', 'aria-hidden': 'true' }));
-    // The fan opens away from the page's edge: to the left when there is no room on the right.
+    // The fan opens to the side with more room and spreads only as far as that room allows, so the
+    // last poster never runs off the page (each poster steps --fan-open of a card width further out).
     el.addEventListener('pointerenter', () => {
       const r = el.getBoundingClientRect();
-      el.dataset.fan = r.right + r.width * 0.95 > document.documentElement.clientWidth - 8 ? 'left' : 'right';
+      const n = behind.length || 1;
+      const right = document.documentElement.clientWidth - 8 - r.right;
+      const left = r.left - 8;
+      const side = right >= r.width * 0.45 * n || right >= left ? 'right' : 'left';
+      const room = side === 'right' ? right : left;
+      // The rotation swings a poster's outer corner out by about a fifth of its width at the far end.
+      const step = Math.max(0.16, Math.min(0.45, (room - r.width * 0.2) / (r.width * n)));
+      el.dataset.fan = side;
+      el.style.setProperty('--fan-open', `${Math.round(step * 100)}%`);
     });
+    el.addEventListener('pointerleave', () => { delete el.dataset.folded; });
   }
   // In select mode a click anywhere on the card toggles it (capture phase, before links and buttons).
   el.addEventListener('click', (e) => {
@@ -368,7 +392,7 @@ export async function render(view) {
     // Draw what fills the screen now and the rest in batches right after, so a filter tap or a
     // keystroke never waits on 400 cards; a newer draw cancels the batches still queued.
     // Up to three other entries' posters sit behind a stack's card.
-    const behind = (x) => (members ? members.get(x.series ?? x.malId).filter((y) => y.malId !== x.malId && y.imageUrl).slice(0, 3).map((y) => y.imageUrl) : []);
+    const behind = (x) => (members ? members.get(x.series ?? x.malId).filter((y) => y.malId !== x.malId && y.imageUrl).slice(0, 3).map((y) => ({ malId: y.malId, title: y.titleEnglish || y.title, image: y.imageUrl })) : []);
     const make = (x, i) => card(x, sizes ? sizes.get(x.series ?? x.malId) : 1, i < 6, behind(x), (top) => openSeries(top, members.get(top.series ?? top.malId)));
     const myDraw = ++drawSeq;
     if (list.length > 48) {

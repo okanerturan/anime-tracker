@@ -563,7 +563,7 @@ html:has(dialog:modal) { overflow: hidden; }
   outline-offset: 2px;
 }
 
-.card :is(button:not(.card-link), a:not(.card-link)) {
+.card :is(button:not(.card-link, .stack-card), a:not(.card-link)) {
   position: relative;
   z-index: 2;
 }
@@ -1739,12 +1739,14 @@ table.simple .num-col { text-align: end; }
 /* Library stacks: a card standing for several entries has the other entries' posters behind it, as
    cards fanned from the bottom edge, and a count on its poster. A card is its own stacking context,
    so its face (background and border) is a layer of its own, above the fan and below its content.
-   The fan opens further on hover or keyboard focus. Angles are small on purpose: a card this tall
+   The fan opens on hover (each poster then opens its entry, Esc folds it) or keyboard focus. Angles are small on purpose: a card this tall
    swings its top corner about 9px per degree. */
 .card.is-stack,
 .card.is-stack:hover { border-color: transparent; background: none; }
 .stack-face,
 .stack-deck { position: absolute; inset: -1px; pointer-events: none; }
+/* A fanned poster is a button for its entry (library.js); only clickable while the fan is open. */
+.stack-card { appearance: none; display: block; inline-size: 100%; block-size: 100%; padding: 0; margin: 0; border: 0; font: inherit; color: inherit; cursor: pointer; }
 .stack-face { z-index: -2; border: 1px solid var(--edge, var(--line)); border-radius: inherit; background: var(--surface-opaque, var(--surface)); }
 .stack-deck { z-index: -3; }
 /* Each layer is one more entry of the series; --k is how far back it sits (1 is the nearest). At rest
@@ -1757,7 +1759,7 @@ table.simple .num-col { text-align: end; }
    (clip, not hidden: the header stays sticky to the window.) */
 .app { overflow-x: clip; }
 .card.is-stack[data-fan="left"] { --dir: -1; }
-.stack-deck > span {
+.stack-deck > .stack-card {
   position: absolute;
   inset: 0;
   overflow: clip;
@@ -1770,29 +1772,41 @@ table.simple .num-col { text-align: end; }
   rotate: calc(var(--k, 1) * var(--fan-angle) * var(--dir));
   translate: calc(var(--k, 1) * var(--fan-shift) * var(--dir)) calc(var(--k, 1) * var(--fan-rise));
 }
-.stack-deck > span > img {
+.stack-deck > .stack-card > img {
   display: block;
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
   filter: brightness(calc(var(--fan-light) - var(--k, 1) * var(--fan-dim))) saturate(0.95);
 }
-.card.is-stack:has(.card-link:focus-visible) { z-index: 3; --fan-angle: 9deg; --fan-shift: 62%; --fan-rise: 0.35rem; --fan-light: 1; --fan-dim: 0.04; }
+.card.is-stack:has(.card-link:focus-visible) { z-index: 3; --fan-angle: 4deg; --fan-shift: var(--fan-open, 40%); --fan-rise: 0.35rem; --fan-light: 1; --fan-dim: 0.06; }
 @media (hover: hover) and (pointer: fine) {
-  /* Under the pointer the hand spreads out in full: each season's poster swings out beside the card,
-     a whole card width apart, over the neighbours. */
-  .card.is-stack:hover { z-index: 3; --fan-angle: 9deg; --fan-shift: 62%; --fan-rise: 0.35rem; --fan-light: 1; --fan-dim: 0.04; }
+  /* Under the pointer the hand spreads out over the neighbours: each season's poster a step further
+     out, as far as the room on that side allows (--fan-open, set by library.js). */
+  .card.is-stack:hover:not([data-folded]) { z-index: 3; --fan-angle: 4deg; --fan-shift: var(--fan-open, 40%); --fan-rise: 0.35rem; --fan-light: 1; --fan-dim: 0.06; }
   .card.is-stack:hover > .stack-face { border-color: color-mix(in oklch, var(--line), var(--accent) 45%); }
+  /* Open, the posters overlap like a hand of cards and each one is clickable; the one under the
+     pointer comes to the front of the hand, straightens and lights up. */
+  .card.is-stack:hover:not([data-folded]) .stack-deck > .stack-card { pointer-events: auto; }
+  .card.is-stack:hover:not([data-folded]) .stack-deck > .stack-card:hover {
+    z-index: 5;
+    rotate: calc(var(--k, 1) * var(--fan-angle) * var(--dir) * 0.4);
+    translate: calc(var(--k, 1) * var(--fan-shift) * var(--dir)) calc(var(--k, 1) * var(--fan-rise) - 0.5rem);
+    box-shadow: 0 16px 34px -12px oklch(0 0 none / 0.8), 0 0 0 2px var(--accent);
+  }
+  .card.is-stack:hover:not([data-folded]) .stack-deck > .stack-card:hover > img { filter: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   /* Closing is quick and all at once; opening waits a beat (so passing over a stack doesn't throw it
      open) and then goes one card after another, nearest first. */
-  .stack-deck > span { transition: rotate 260ms var(--ease-out), translate 260ms var(--ease-out); }
-  .stack-deck > span > img { transition: filter 260ms var(--ease-out); }
-  .card.is-stack:is(:hover, :has(.card-link:focus-visible)) .stack-deck > span {
+  .stack-deck > .stack-card { transition: rotate 260ms var(--ease-out), translate 260ms var(--ease-out); }
+  .stack-deck > .stack-card > img { transition: filter 260ms var(--ease-out); }
+  .card.is-stack:is(:hover:not([data-folded]), :has(.card-link:focus-visible)) .stack-deck > .stack-card {
     transition: rotate 640ms var(--spring), translate 640ms var(--spring), box-shadow 300ms var(--ease-out);
     transition-delay: calc(110ms + (var(--k, 1) - 1) * 60ms);
   }
+  /* Pointing at one poster of an open hand answers at once (the opening delay is for the hand only). */
+  .card.is-stack:hover:not([data-folded]) .stack-deck > .stack-card:hover { transition-duration: 200ms; transition-delay: 0ms; }
 }
 
 /* A stack opened (library.js openSeries): a sheet over the page with the series' entries dealt out
@@ -2386,7 +2400,7 @@ button.status-tile { cursor: pointer; }
 .sync-panel > .section .quiet-list { margin: 0; }
 
 /* A spread card stands out from the page under it. */
-.card.is-stack:is(:hover, :has(.card-link:focus-visible)) .stack-deck > span { box-shadow: 0 18px 40px -14px oklch(0 0 none / 0.85); }
+.card.is-stack:is(:hover:not([data-folded]), :has(.card-link:focus-visible)) .stack-deck > .stack-card { box-shadow: 0 18px 40px -14px oklch(0 0 none / 0.85); }
 
 /* A season of the series you haven't added: dimmer poster, dashed edge, until you add it. */
 .series-cards > .card.is-missing { border-style: dashed; }
