@@ -95,12 +95,16 @@ export async function openAnime(partial) {
     h('a', { class: 'btn small ghost', href: `https://myanimelist.net/anime/${item.malId}`, target: '_blank', rel: 'noopener' }, 'MyAnimeList'), ...upkeep());
   const relatedSection = h('section', { class: 'section', hidden: true });
   const similarSection = h('section', { class: 'section', hidden: true });
+  // Where this entry sits in its series (S1 -> a special -> S2), and what to watch after it.
+  const orderStrip = h('nav', { class: 'watch-order', 'aria-label': 'Watch order', hidden: true });
+  const orderNext = h('div', { class: 'order-next', hidden: true });
   const watchRow = h('div', { class: 'hero-actions watch-row' });
   // "Play next" sits above everything once the episode list tells us which episode and where.
   const playRow = h('div', { class: 'hero-actions play-row' });
   let details = null;
   api.details(item.malId).then((d) => {
     details = d;
+    renderOrder(d.watchOrder || []);
     renderPlay();
     offerSequel();
     // Episodes drawn before the show's Crunchyroll link was known: redraw so those tiles open it too.
@@ -140,11 +144,57 @@ export async function openAnime(partial) {
       h('div', { class: 'section-head' }, h('h2', {}, 'Seasons and related'), h('span', { class: 'sub' }, `${d.relations.length} in this franchise`,
         // How long the rest of the series takes: this season's remainder plus later seasons.
         d.seriesLeft ? ` · ${d.seriesLeft.minutes >= 90 ? `~${Math.round(d.seriesLeft.minutes / 60)} h` : `~${d.seriesLeft.minutes} min`} left to finish the series (${d.seriesLeft.episodes} episodes, ${d.seriesLeft.seasons} more season${d.seriesLeft.seasons === 1 ? '' : 's'})` : '')),
-      h('div', { class: 'related' }, d.relations.map(relatedCard)));
+      h('div', { class: 'related' }, orderedRelations(d).map(relatedCard)));
   }).catch(() => {});
 
+  function renderOrder(list) {
+    const at = list.findIndex((x) => x.current);
+    if (list.length < 2 || at < 0) return;
+    const stateOf = (x) => (x.status === 'NOT_YET_RELEASED' ? 'Coming' : x.episodes && x.watched >= x.episodes ? 'Seen'
+      : x.watched ? `${x.watched}/${x.episodes ?? '?'}` : null);
+    const open = (x) => openAnime({ malId: x.malId, title: x.title, image: x.image });
+    orderStrip.hidden = false;
+    fill(orderStrip,
+      h('span', { class: 'watch-order-label' }, `Watch order · ${at + 1} of ${list.length}`),
+      h('ol', {}, list.map((x, i) => {
+        const st = stateOf(x);
+        return h('li', {}, h(x.current ? 'span' : 'button', {
+          type: x.current ? null : 'button', class: `watch-order-step ${st === 'Seen' ? 'is-seen' : ''} ${x.status === 'NOT_YET_RELEASED' ? 'is-soon' : ''}`,
+          'aria-current': x.current ? 'step' : null, title: `${x.title} · ${[x.startDate?.slice(0, 4), FORMAT_LABEL[x.format] || x.format, x.episodes ? `${x.episodes} eps` : null].filter(Boolean).join(' · ')}`,
+          onclick: x.current ? null : () => open(x)
+        }, h('span', { class: 'watch-order-n num' }, st === 'Seen' ? icon('check') : String(i + 1)),
+        h('span', { class: 'watch-order-text' }, h('span', { class: 'one-line' }, x.title),
+          h('span', { class: 'watch-order-meta' }, [FORMAT_LABEL[x.format] || x.format, x.episodes ? `${x.episodes} ep${x.episodes === 1 ? '' : 's'}` : null, st && st !== 'Seen' ? st : null].filter(Boolean).join(' · ')))));
+      })));
+    const next = list[at + 1];
+    if (!next) return;
+    orderNext.hidden = false;
+    fill(orderNext, h('button', { type: 'button', class: 'order-next-btn', onclick: () => open(next) },
+      next.image ? h('img', { src: next.image, alt: '', loading: 'lazy', decoding: 'async' }) : null,
+      h('span', { class: 'order-next-text' },
+        h('span', { class: 'sub' }, `Next in order · ${at + 2} of ${list.length}${next.status === 'NOT_YET_RELEASED' ? ' · not out yet' : ''}`),
+        h('strong', {}, next.title),
+        h('span', { class: 'sub' }, [next.startDate?.slice(0, 4), FORMAT_LABEL[next.format] || next.format, next.episodes ? `${next.episodes} ep${next.episodes === 1 ? '' : 's'}` : null].filter(Boolean).join(' · '))),
+      icon('right')));
+  }
+
+  /** Seasons and related in watch order (entries off the main line keep their place after them), each numbered. */
+  function orderedRelations(d) {
+    const at = new Map((d.watchOrder || []).map((x, i) => [x.malId, i]));
+    const me = at.get(item.malId);
+    // AniList's own labels can contradict the order (an OVA called the previous season but set after
+    // it), so entries on the line are named by where they sit relative to this one.
+    const place = (n) => (n === me - 1 ? 'Previous' : n === me + 1 ? 'Next' : n < me ? 'Earlier' : 'Later');
+    const kind = (r) => (['TV', 'TV_SHORT', 'ONA'].includes(r.format) ? 'season' : ((l) => (/^[A-Z]+$/.test(l) ? l : l.toLowerCase()))(FORMAT_LABEL[r.format] || r.format || ''));
+    return d.relations.map((r, i) => {
+      const n = at.get(r.malId);
+      return { ...r, i, order: n == null ? null : n + 1, label: n == null || me == null ? r.label : `${place(n)} ${kind(r)}`.trim() };
+    })
+      .sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.i - b.i);
+  }
+
   function relatedCard(r) {
-    const label = r.label || { PREQUEL: 'Previous season', SEQUEL: 'Next season', PARENT: 'Main story', SIDE_STORY: 'Side story', SPIN_OFF: 'Spin-off', ALTERNATIVE: 'Alternative', SUMMARY: 'Recap', EARLIER: 'Earlier season', LATER: 'Later season' }[r.relationType] || r.relationType;
+    const label = (r.order ? `${r.order}. ` : '') + (r.label || { PREQUEL: 'Previous season', SEQUEL: 'Next season', PARENT: 'Main story', SIDE_STORY: 'Side story', SPIN_OFF: 'Spin-off', ALTERNATIVE: 'Alternative', SUMMARY: 'Recap', EARLIER: 'Earlier season', LATER: 'Later season' }[r.relationType] || r.relationType);
     const done = r.episodes && r.watched >= r.episodes;
     const progressText = r.watched ? (done ? '✓ Watched' : `${r.watched}/${r.episodes ?? '?'} watched`) : (r.inLibrary ? 'Not started' : 'Not in library');
     const open = () => openAnime({ malId: r.malId, title: r.title, image: r.image });
@@ -289,12 +339,13 @@ export async function openAnime(partial) {
           item.inLibrary === false ? null : listControls(),
           item.inLibrary === false ? h('div', { class: 'hero-actions' }, ...notInLibraryActions()) : null,
           linksRow)),
+      orderStrip,
       // Episodes first: ticking them off is why you open a show; other seasons and lookalikes follow.
       item.inLibrary === false ? null : h('section', { class: 'section' },
         h('div', { class: 'section-head' }, h('h2', {}, 'Episodes'), summary,
           h('span', { class: 'sub pointer-only' }, 'Shift-click a check to mark everything up to it'),
           h('span', { class: 'sub touch-only' }, 'Hold a check to mark everything up to it'), markAllBtn),
-        epContainer),
+        epContainer, orderNext),
       relatedSection,
       similarSection));
 

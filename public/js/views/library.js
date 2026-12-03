@@ -165,12 +165,13 @@ async function openSeries(top, members) {
   const close = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', title: 'Close' }, icon('close'));
   const sheet = h('dialog', { class: 'series-sheet', 'aria-label': `${name}: ${ordered.length} in the series` },
     h('div', { class: 'series-head' },
-      h('div', {}, h('h2', {}, name), h('p', { class: 'sub' }, `${members.length} in your library${missingCount ? `, ${missingCount} more in the series` : ''} · in release order`)),
+      h('div', {}, h('h2', {}, name), h('p', { class: 'sub' }, `${members.length} in your library${missingCount ? `, ${missingCount} more in the series` : ''} · numbered in release order`)),
       close),
     h('div', { class: 'cards series-cards', style: { '--rows': '4' } }, ordered.map((y, i) => {
       // The series name is the sheet's heading, so each card says only its own part of it.
       const c = y.missing ? missingCard(y, partName(y, words)) : card(y, 1, true, [], null, partName(y, words));
       c.style.setProperty('--i', String(i));
+      c.append(h('span', { class: 'order-badge num', 'aria-label': `${i + 1} in order` }, String(i + 1)));
       if (y.malId === top.malId) c.classList.add('is-current');
       return c;
     })));

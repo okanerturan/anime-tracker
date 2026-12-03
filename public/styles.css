@@ -2529,3 +2529,106 @@ button.status-tile { cursor: pointer; }
   .browse-line { grid-template-columns: 2.5rem minmax(0, 1fr); }
   .browse-line-action { grid-column: 2; }
 }
+
+/* ---------- Watch order: where an entry sits in its series, and what comes next ---------- */
+/* The show panel's strip: every entry of the series in watch order, joined by arrows, this one marked.
+   One line that scrolls sideways when the series is long. */
+.watch-order { display: grid; gap: var(--space-2xs); min-inline-size: 0; }
+.watch-order-label { color: var(--muted); font-size: var(--step--1); font-weight: 600; }
+.watch-order > ol {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0 0 var(--space-2xs);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+.watch-order li { display: flex; align-items: center; gap: var(--space-2xs); flex: none; }
+.watch-order li + li::before { content: "→"; color: var(--faint, var(--muted)); }
+.watch-order-step {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  max-inline-size: 15rem;
+  padding: 0.35rem 0.7rem 0.35rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+button.watch-order-step { cursor: pointer; }
+.watch-order-step[aria-current] { border-color: var(--accent); background: color-mix(in oklch, var(--surface), var(--accent) 14%); }
+.watch-order-step.is-soon { border-style: dashed; }
+.watch-order-n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+.watch-order-n svg { inline-size: 1rem; block-size: 1rem; fill: none; stroke: currentColor; stroke-width: 2.5; }
+.watch-order-step.is-seen .watch-order-n { background: var(--good); color: oklch(0.2 0.05 160); }
+.watch-order-step[aria-current] .watch-order-n { background: var(--accent); color: var(--on-accent); }
+.watch-order-text { display: grid; min-inline-size: 0; line-height: 1.25; }
+.watch-order-text > .one-line { font-size: var(--step--1); font-weight: 600; }
+.watch-order-meta { color: var(--muted); font-size: var(--step--2); }
+@media (hover: hover) and (pointer: fine) {
+  button.watch-order-step:hover { border-color: color-mix(in oklch, var(--line), var(--accent) 50%); }
+}
+button.watch-order-step:active { scale: 0.97; }
+
+/* After the last episode: the next entry in the series' order, one tap away. */
+.order-next { margin-block-start: var(--space-s); }
+.order-next-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  inline-size: min(100%, 28rem);
+  padding: var(--space-xs);
+  padding-inline-end: var(--space-s);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.order-next-btn > img { inline-size: 3.25rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--radius); flex: none; }
+.order-next-text { display: grid; gap: 0.1rem; flex: 1; min-inline-size: 0; }
+.order-next-btn > svg { inline-size: 1.25rem; block-size: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) {
+  .order-next-btn:hover { border-color: color-mix(in oklch, var(--line), var(--accent) 50%); }
+}
+.order-next-btn:active { scale: 0.99; }
+
+/* Season sheets (Library and Browse): each card carries its place in the order. */
+.series-cards > .card > .order-badge {
+  position: absolute;
+  inset-block-start: -0.55rem;
+  inset-inline-start: -0.55rem;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  min-inline-size: 1.6rem;
+  block-size: 1.6rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--step--1);
+  font-weight: 700;
+  box-shadow: 0 0 0 3px var(--surface-opaque, var(--surface));
+  pointer-events: none;
+}

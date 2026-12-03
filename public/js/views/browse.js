@@ -121,11 +121,12 @@ function openFranchise(f, onChange) {
     const again = async () => { await onChange(); const fresh = latest.get(x.id); if (fresh && dlg.open) draw(fresh); };
     fill(dlg,
       h('div', { class: 'series-head' },
-        h('div', {}, h('h2', {}, x.title), h('p', { class: 'sub' }, `${progressText(x)} · in release order`)),
+        h('div', {}, h('h2', {}, x.title), h('p', { class: 'sub' }, `${progressText(x)} · numbered in release order`)),
         h('div', { class: 'series-head-tools' }, markAllButton(x, again, 'btn small'), close)),
       h('div', { class: 'cards series-cards', style: { '--rows': '4' } }, x.entries.map((e, i) => {
         const c = entryCard(e, x, again);
         c.style.setProperty('--i', String(i));
+        c.append(h('span', { class: 'order-badge num', 'aria-label': `${i + 1} in order` }, String(i + 1)));
         return c;
       })));
   };

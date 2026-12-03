@@ -357,6 +357,7 @@ function getDetails(malId) {
   return {
     partial: !media.is_full,
     relations,
+    watchOrder: watchOrder(malId),
     seriesLeft,
     similar,
     continueWith,
@@ -554,6 +555,48 @@ function importMalList(entries) {
  */
 const SERIES_REL = "('SEQUEL','PREQUEL','PARENT','SIDE_STORY','SUMMARY','COMPILATION','CONTAINS','ALTERNATIVE')";
 /** Every entry reachable from a show over series relations (stored in either direction), the show first. */
+/**
+ * The order to watch a series in: every entry joined by SEQUEL/PREQUEL links (seasons, and the movies,
+ * OVAs and specials AniList places between them, like Undead Unluck S1 -> Winter Arc -> S2), each after
+ * the entries it is a sequel of, earlier start dates first where the links don't decide. An empty list
+ * when the show stands alone.
+ */
+function watchOrder(malId, max = 40) {
+  const linkStmt = db.prepare(`SELECT mal_id a, related_mal_id b, relation_type t FROM media_relation
+    WHERE (mal_id = ? OR related_mal_id = ?) AND relation_type IN ('SEQUEL','PREQUEL')`);
+  const seen = new Set([malId]); const queue = [malId]; const after = new Map(); // id -> ids it comes after
+  const edge = (first, then) => { if (first === then) return; if (!after.has(then)) after.set(then, new Set()); after.get(then).add(first); };
+  while (queue.length && seen.size < max) {
+    const id = queue.shift();
+    for (const { a, b, t } of linkStmt.all(id, id)) {
+      if (t === 'SEQUEL') edge(a, b); else edge(b, a);
+      for (const x of [a, b]) if (!seen.has(x) && seen.size < max) { seen.add(x); queue.push(x); }
+    }
+  }
+  if (seen.size < 2) return [];
+  const mStmt = db.prepare('SELECT mal_id, title, title_english, format, status, episodes, start_date, cover_url FROM media WHERE mal_id = ?');
+  const watchedStmt = db.prepare('SELECT COUNT(*) AS n FROM episode_sync WHERE mal_id = ? AND watched = 1');
+  const info = new Map([...seen].map((id) => [id, mStmt.get(id)]).filter(([, m]) => m));
+  // Start dates decide (AniList's links are sometimes loose: a side-story OVA marked as S1's sequel).
+  // An entry with no date yet goes right after the last of the entries it is a sequel of.
+  const dated = [...info.keys()].filter((id) => info.get(id).start_date)
+    .sort((x, y) => String(info.get(x).start_date).localeCompare(String(info.get(y).start_date)) || x - y);
+  const out = [...dated];
+  let undated = [...info.keys()].filter((id) => !info.get(id).start_date).sort((x, y) => x - y);
+  while (undated.length) {
+    const placeable = undated.filter((id) => [...(after.get(id) || [])].every((p) => !info.has(p) || out.includes(p)));
+    const id = placeable[0] ?? undated[0];
+    const pos = Math.max(-1, ...[...(after.get(id) || [])].map((p) => out.indexOf(p)));
+    out.splice(pos < 0 ? out.length : pos + 1, 0, id);
+    undated = undated.filter((x) => x !== id);
+  }
+  return out.map((id) => {
+    const m = info.get(id);
+    return { malId: id, title: m.title_english || m.title, format: m.format, status: m.status, episodes: m.episodes, startDate: m.start_date,
+      image: images.localUrl(m.cover_url), inLibrary: isInLibrary(id), watched: watchedStmt.get(id).n, current: id === malId };
+  });
+}
+
 function seriesWalk(malId, max = 60) {
   const seen = new Set([malId]); const queue = [malId];
   const edges = db.prepare(`SELECT related_mal_id AS id FROM media_relation WHERE mal_id = ? AND relation_type IN ${SERIES_REL}
