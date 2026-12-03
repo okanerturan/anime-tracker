@@ -286,11 +286,12 @@ function getDetails(malId) {
     const watchedStmt = db.prepare('SELECT COUNT(*) AS n FROM episode_sync WHERE mal_id = ? AND watched = 1');
     const more = seriesWalk(malId).filter((id) => id !== malId && !direct.has(id))
       .map((id) => db.prepare('SELECT mal_id, title, title_english, format, status, episodes, start_date, cover_url FROM media WHERE mal_id = ?').get(id))
-      .filter((m) => m && ['TV', 'TV_SHORT', 'ONA'].includes(m.format) && m.start_date)
-      .map((m) => ({ malId: m.mal_id, relationType: self && m.start_date < self ? 'EARLIER' : 'LATER', title: m.title_english || m.title,
+      // A season without a date yet (announced, Undead Unluck S2) is a later one.
+      .filter((m) => m && ['TV', 'TV_SHORT', 'ONA'].includes(m.format) && (m.start_date || m.status === 'NOT_YET_RELEASED'))
+      .map((m) => ({ malId: m.mal_id, relationType: self && m.start_date && m.start_date < self ? 'EARLIER' : 'LATER', title: m.title_english || m.title,
         format: m.format, status: m.status, episodes: m.episodes, startDate: m.start_date, image: images.localUrl(m.cover_url),
         inLibrary: isInLibrary(m.mal_id), watched: watchedStmt.get(m.mal_id).n }));
-    relations.push(...more.sort((a, b) => String(a.startDate).localeCompare(String(b.startDate))));
+    relations.push(...more.sort((a, b) => String(a.startDate || '9999').localeCompare(String(b.startDate || '9999'))));
   }
   const crlinks = require('./crlinks');
   const series = crlinks.seriesFor(malId);

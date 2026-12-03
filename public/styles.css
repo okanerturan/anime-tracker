@@ -1748,7 +1748,9 @@ table.simple .num-col { text-align: end; }
 /* A fanned poster is a button for its entry (library.js); only clickable while the fan is open. */
 .stack-card { appearance: none; display: block; inline-size: 100%; block-size: 100%; padding: 0; margin: 0; border: 0; font: inherit; color: inherit; cursor: pointer; }
 .stack-face { z-index: -2; border: 1px solid var(--edge, var(--line)); border-radius: inherit; background: var(--surface-opaque, var(--surface)); }
-.stack-deck { z-index: -3; }
+/* The deck is no stacking context of its own, so each poster sits behind the face at rest and the one
+   under the pointer can come in front of the whole stack. */
+.stack-deck { z-index: auto; }
 /* Each layer is one more entry of the series; --k is how far back it sits (1 is the nearest). At rest
    the layers peek out a little. Under the pointer they fan out like a hand of cards, each one a step
    further round and along, away from the page's edge (--dir: library.js sets data-fan="left" near
@@ -1763,8 +1765,16 @@ table.simple .num-col { text-align: end; }
   position: absolute;
   inset: 0;
   overflow: clip;
+  z-index: -3;
+  /* Each one a small card of its own: the entry's poster and its title under it. */
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-xs);
+  padding: var(--pad);
+  text-align: start;
   border-radius: var(--radius-outer);
-  background: var(--surface-2);
+  background: var(--surface-opaque, var(--surface));
   outline: 1px solid light-dark(oklch(0 0 none / 0.12), oklch(1 0 none / 0.16));
   outline-offset: -1px;
   box-shadow: 0 10px 26px -12px oklch(0 0 none / 0.7);
@@ -1775,7 +1785,10 @@ table.simple .num-col { text-align: end; }
 .stack-deck > .stack-card > img {
   display: block;
   inline-size: 100%;
-  block-size: 100%;
+  block-size: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius);
+  background: var(--surface-2);
   object-fit: cover;
   filter: brightness(calc(var(--fan-light) - var(--k, 1) * var(--fan-dim))) saturate(0.95);
 }
@@ -1789,12 +1802,13 @@ table.simple .num-col { text-align: end; }
      pointer comes to the front of the hand, straightens and lights up. */
   .card.is-stack:hover:not([data-folded]) .stack-deck > .stack-card { pointer-events: auto; }
   .card.is-stack:hover:not([data-folded]) .stack-deck > .stack-card:hover {
-    z-index: 5;
+    z-index: 6;
     rotate: calc(var(--k, 1) * var(--fan-angle) * var(--dir) * 0.4);
     translate: calc(var(--k, 1) * var(--fan-shift) * var(--dir)) calc(var(--k, 1) * var(--fan-rise) - 0.5rem);
     box-shadow: 0 16px 34px -12px oklch(0 0 none / 0.8), 0 0 0 2px var(--accent);
   }
   .card.is-stack:hover:not([data-folded]) .stack-deck > .stack-card:hover > img { filter: none; }
+  .card.is-stack:hover:not([data-folded]) .stack-deck > .stack-card:hover > .stack-card-label { opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
   /* Closing is quick and all at once; opening waits a beat (so passing over a stack doesn't throw it
@@ -2398,6 +2412,20 @@ button.status-tile { cursor: pointer; }
 .sync-panel > details.section h2 { font-size: var(--step-1); }
 /* Grids of rows inside a card (Odd progress, Only tried) keep their own row cards. */
 .sync-panel > .section .quiet-list { margin: 0; }
+
+/* A fanned card's title, dimmed with its poster until it comes to the front. */
+.stack-card-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: clip;
+  padding-inline: 0.25rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  opacity: 0.75;
+}
 
 /* A spread card stands out from the page under it. */
 .card.is-stack:is(:hover:not([data-folded]), :has(.card-link:focus-visible)) .stack-deck > .stack-card { box-shadow: 0 18px 40px -14px oklch(0 0 none / 0.85); }

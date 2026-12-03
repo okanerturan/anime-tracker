@@ -258,7 +258,7 @@ function card(x, inSeries = 1, eager = false, behind = [], openStack = null, sho
       // readers and keyboards, which open the stack's sheet with every entry instead).
       h('div', { class: 'stack-deck', 'aria-hidden': 'true' }, behind.map((y, i) => {
         const b = h('button', { type: 'button', tabindex: '-1', class: 'stack-card', title: y.title, style: { '--k': String(i + 1) } },
-          h('img', { src: y.image, alt: '', loading: 'lazy', decoding: 'async' }));
+          h('img', { src: y.image, alt: '', loading: 'lazy', decoding: 'async' }), h('span', { class: 'stack-card-label' }, y.title));
         b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); delete el.dataset.folded; openAnime({ malId: y.malId, title: y.title, image: y.image }); });
         return b;
       }).reverse()),

@@ -159,7 +159,7 @@ function franchiseCard(f, onChange) {
   el.prepend(
     h('div', { class: 'stack-deck', 'aria-hidden': 'true' }, others.map((y, i) => {
       const b = h('button', { type: 'button', tabindex: '-1', class: 'stack-card', title: y.title, style: { '--k': String(i + 1) } },
-        h('img', { src: y.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
+        h('img', { src: y.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }), h('span', { class: 'stack-card-label' }, y.title));
       b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openAnime({ malId: y.malId, title: y.title, image: y.image }); });
       return b;
     }).reverse()),
