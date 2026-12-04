@@ -117,26 +117,29 @@ function drawList(s, view) {
   if (!view.items.length) { box.append(empty("You're all caught up.")); return; }
   for (const x of view.items) {
     const name = clean(x.nextEpisodeTitle);
-    const url = x.nextEpisodeUrl || `${s.trackerUrl}/#/library?anime=${x.malId}`;
+    // Two halves: the still plays the episode where it streams; the text opens the show in Tsuzuku.
+    const info = `${s.trackerUrl}/#/up-next?anime=${x.malId}`;
+    const url = x.nextEpisodeUrl || info;
+    const site = x.nextEpisodeUrlIsExact ? 'Crunchyroll' : (x.nextEpisodeSite || 'Crunchyroll');
     const item = el('div', 'item');
     item.style.setProperty('--i', String(view.items.indexOf(x)));
     // The episode's still, as tall as the card, with Play on it. No bar along the bottom: there it
     // reads as how far into this episode you got (Crunchyroll's playhead); the show's progress is in
     // the details line.
-    const thumb = el('div', 'thumb');
+    const thumb = el('a', 'thumb'); thumb.href = url; thumb.target = '_blank'; thumb.rel = 'noopener';
+    thumb.title = x.nextEpisodeUrlIsExact ? `Play E${x.nextEpisode} on ${site}` : `Open ${x.title} on ${site}`;
+    thumb.setAttribute('aria-label', x.nextEpisodeUrlIsExact ? `Play episode ${x.nextEpisode} of ${x.title} on ${site}` : `Open ${x.title} on ${site}`);
     const img = el('img'); img.alt = '';
     // Image routes need the key too, and an <img> can't send a header: fetch, then show the blob.
     const src = (x.nextEpisodeImage || x.image || '').replace(/^\//, `${s.trackerUrl}/`);
     if (src) fetch(src, { headers: auth }).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) img.src = URL.createObjectURL(b); }).catch(() => {});
-    // A real link on the still (it sits above the card's stretched title link, so it must be one itself).
-    const play = el('a', `play${x.nextEpisodeUrlIsExact ? '' : ' quiet'}`, x.nextEpisodeUrlIsExact ? `▶ Play E${x.nextEpisode}` : `Open E${x.nextEpisode}`);
-    play.href = url; play.target = '_blank'; play.rel = 'noopener';
-    play.setAttribute('aria-label', x.nextEpisodeUrlIsExact ? `Play episode ${x.nextEpisode} of ${x.title} on Crunchyroll` : `Open ${x.title} on ${x.nextEpisodeSite || 'Crunchyroll'}`);
+    const play = el('span', `play${x.nextEpisodeUrlIsExact ? '' : ' quiet'}`, x.nextEpisodeUrlIsExact ? `▶ Play E${x.nextEpisode}` : `Open E${x.nextEpisode}`);
+    play.setAttribute('aria-hidden', 'true');
     thumb.append(img, play);
     // Title (the link), episode name, then the details line.
     const text = el('div', 'text');
-    const t = el('a', 't'); t.href = url; t.target = '_blank'; t.rel = 'noopener';
-    t.title = x.nextEpisodeUrlIsExact ? `Play episode ${x.nextEpisode} of ${x.title} on Crunchyroll` : `Open ${x.title} on ${x.nextEpisodeSite || 'Crunchyroll'}`;
+    const t = el('a', 't'); t.href = info; t.target = '_blank'; t.rel = 'noopener';
+    t.title = `${x.title}: episodes, seasons and details in Tsuzuku`;
     // The same rule as the icon's badge (background.js).
     if (isNewEpisode(x)) t.append(el('span', 'new', 'New'));
     t.append(x.title);
@@ -149,7 +152,8 @@ function drawList(s, view) {
       x.status === 'RELEASING' && x.nextAiringEpisode && x.nextAiringAt ? airs(x.nextAiringEpisode, x.nextAiringAt) : ''
     ].filter(Boolean);
     const meta = el('div', 'm', facts.join(' · '));
-    text.append(t, sub, meta);
+    const more = el('span', 'more', '›'); more.setAttribute('aria-hidden', 'true');
+    text.append(t, sub, meta, more);
     // ✓ ticks the episode off when you watched it elsewhere.
     const tick = el('button', 'tick', '✓'); tick.type = 'button';
     tick.title = `Mark E${x.nextEpisode} watched`; tick.setAttribute('aria-label', `Mark episode ${x.nextEpisode} of ${x.title} watched`);

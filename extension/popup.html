@@ -56,12 +56,17 @@
   .stale { margin: 0 0 8px; color: color-mix(in oklch, var(--bad) 70%, var(--text)); font-size: 12px; }
   .stale:empty { display: none; }
 
-  /* One card per show: the next episode's still fills the card's left side, edge to edge and as tall
-     as the card, with Play on it; the text sits beside it and the ✓ at the far end. The title link
-     stretches over the whole card, so anywhere on it plays; the ✓ sits above that link. */
+  /* One card per show, in two halves: the next episode's still (edge to edge, as tall as the card) is
+     a link that plays it where it streams; the text beside it is a link to the show in Tsuzuku (the
+     title's link stretches over the text side, marked with a chevron); the ✓ sits at the far end. */
   .item { position: relative; display: grid; grid-template-columns: 148px minmax(0, 1fr) auto; align-items: center; min-block-size: 84px;
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); overflow: clip; }
-  .thumb { position: relative; align-self: stretch; min-block-size: 84px; overflow: clip; background: oklch(0.13 0.01 265); }
+  .thumb { position: relative; display: block; align-self: stretch; min-block-size: 84px; overflow: clip; background: oklch(0.13 0.01 265); cursor: pointer; }
+  /* The big ▶ in the middle of the still, shown on hover: this half plays. */
+  .thumb::before { content: "▶"; position: absolute; z-index: 1; inset-block-start: 50%; inset-inline-start: 50%; translate: -50% -60%;
+    display: grid; place-items: center; inline-size: 38px; block-size: 38px; padding-inline-start: 3px; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent); font-size: 15px; box-shadow: 0 4px 14px oklch(0 0 none / 0.5); opacity: 0; scale: 0.8; pointer-events: none; }
+  .thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   /* Out of flow, so a tall still never sets the card's height: the text does, and the still covers it. */
   .thumb img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
   .thumb img:not([src]) { visibility: hidden; }
@@ -75,12 +80,14 @@
   /* The rest of the card isn't text to select either: a press anywhere plays. */
   .item { user-select: none; -webkit-user-select: none; }
   .play.quiet { background: color-mix(in oklch, black 72%, transparent); color: var(--text); }
-  .text { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 10px 4px 10px 12px; }
+  .text { position: relative; align-self: stretch; justify-content: center; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 10px 22px 10px 12px; }
+  /* The text half leads into Tsuzuku: a chevron at its edge says so. */
+  .more { position: absolute; inset-inline-end: 4px; inset-block-start: 50%; translate: 0 -55%; color: var(--faint); font-size: 22px; line-height: 1; pointer-events: none; }
   /* The whole name, on as many lines as it needs: never cut short. */
   .t { color: inherit; text-decoration: none; font-weight: 650; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; text-wrap: pretty; }
   .t::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
   .t:focus-visible { outline: none; }
-  .item:has(.t:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .text:has(.t:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
   .new { display: inline-block; margin-inline-end: 6px; padding: 1px 6px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 1px; }
   .s { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
   .m { color: var(--faint); font-size: 12px; white-space: nowrap; overflow: clip; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
@@ -116,19 +123,28 @@
   /* ---------- States ---------- */
   :is(a, button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   :is(button, a.btn):active:not(:disabled) { transform: scale(0.97); }
-  .item:has(.t:active) .play, .play:active { transform: scale(0.96); }
+  .thumb:active .play { transform: scale(0.96); }
+  .text:has(.t:active) { background: color-mix(in oklch, var(--surface) 55%, var(--surface-2)); }
   @media (hover: hover) and (pointer: fine) {
     .icon-btn:hover:not(:disabled) { color: var(--text); border-color: var(--line-strong); }
-    /* Hovering the card: its edge lifts, the still eases in a touch, Play brightens. */
-    .item:has(.t:hover) { border-color: var(--line-strong); background: color-mix(in oklch, var(--surface) 70%, var(--surface-2)); }
-    .item:has(.t:hover) .thumb img { scale: 1.04; }
-    :is(.item:has(.t:hover), .item:has(.play:hover)) .play { filter: brightness(1.1); }
+    /* Each half answers on its own. The still: it darkens, eases in, and a big ▶ comes up. */
+    .item:has(:is(.thumb, .t):hover) { border-color: var(--line-strong); }
+    .thumb:hover img { scale: 1.04; filter: brightness(0.7); }
+    .thumb:hover::before { opacity: 1; scale: 1; }
+    .thumb:hover .play { filter: brightness(1.1); }
+    /* The text: its side lights up, the title takes the accent and the chevron steps forward. */
+    .text:has(.t:hover) { background: color-mix(in oklch, var(--surface) 70%, var(--surface-2)); }
+    .text:has(.t:hover) .t { color: var(--accent-text, var(--accent)); }
+    .text:has(.t:hover) .more { color: var(--accent-text, var(--accent)); translate: 3px -55%; }
     :is(a.btn, button:not(.icon-btn, .tick, .linkish)):hover:not(:disabled) { filter: brightness(1.08); }
     .tick:hover:not(:disabled) { color: var(--good); border-color: color-mix(in oklch, var(--good) 45%, var(--bg)); }
   }
   @media (prefers-reduced-motion: no-preference) {
     :is(button, a.btn, .play) { transition: transform 120ms var(--ease), filter 150ms var(--ease); }
-    .thumb img { transition: scale 220ms var(--ease); }
+    .thumb img { transition: scale 220ms var(--ease), filter 220ms var(--ease); }
+    .thumb::before { transition: opacity 160ms var(--ease), scale 200ms var(--ease); }
+    .more { transition: translate 160ms var(--ease), color 160ms var(--ease); }
+    .text { transition: background-color 160ms var(--ease); }
     .switch input::after { transition: translate 160ms var(--ease); }
     /* The list arrives one card after another. */
     .item { animation: item-in 320ms var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
