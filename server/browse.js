@@ -75,7 +75,7 @@ function load() {
     const e = {
       malId: r.mal_id, title: display, romaji: r.title !== display ? r.title : null, format: r.format,
       episodes: r.m_episodes || r.episodes || null, status: r.m_status || r.status, year: r.year, season: r.season,
-      image: r.picture || r.cover_url || null, score: r.score,
+      image: sharp(r.cover_url) || sharp(r.picture) || null, score: r.score,
       onCrunchyroll: Boolean(r.cr_series_id) || /crunchyroll/i.test(r.external_links || ''),
       nextAiring: r.next_airing_episode || null, known: Boolean(r.known),
       // Each title on its own, so a search matches within one title, not across them.
@@ -162,6 +162,18 @@ function browse({ letter = null, q = '', show = 'all', cr = false, specials = fa
   return { total: out.length, shows, offset, letters, franchises: out.slice(offset, offset + limit) };
 }
 
+/**
+ * The larger version of a poster link: MAL's file entries point at the ~225px poster (12345.jpg; the
+ * 'l' file is ~425px), AniList's 'large' cover at the 230px one (cover/medium/; extraLarge is cover/large/).
+ * Cards are drawn ~200px wide at 2x, so the small ones looked soft.
+ */
+function sharp(url) {
+  if (!url) return null;
+  if (/cdn\.myanimelist\.net\/images\/anime\/\d+\/\d+\.(jpg|webp)$/.test(url)) return url.replace(/\.(jpg|webp)$/, 'l.$1');
+  if (/anilist\.co\/file\/anilistcdn\/media\/anime\/cover\/medium\//.test(url)) return url.replace('/cover/medium/', '/cover/large/');
+  return url;
+}
+
 // --- English titles and covers from AniList, for entries the catalog only knows by the file ------
 const asked = new Map(); // mal id -> when we last asked AniList (it may not answer for every id)
 const LIGHT_QUERY = `query($ids:[Int]){Page(perPage:50){media(idMal_in:$ids,type:ANIME){id idMal type format status episodes duration seasonYear
@@ -219,4 +231,4 @@ async function enrichBacklog(maxRequests = 30) {
 const invalidate = () => { cache = null; };
 const notAskedRecently = (id) => Date.now() - (asked.get(id) || 0) > 86400e3;
 
-module.exports = { rebuildFranchises, browse, enrich, enrichBacklog, unknownOn, notAskedRecently, stems, invalidate };
+module.exports = { sharp, rebuildFranchises, browse, enrich, enrichBacklog, unknownOn, notAskedRecently, stems, invalidate };

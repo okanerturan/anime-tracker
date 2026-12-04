@@ -94,7 +94,7 @@ function rowFromAniList(m) {
   return {
     mal_id: m.idMal, anilist_id: m.id, title: m.title?.romaji || m.title?.english || '', synonyms: JSON.stringify(latin([m.title?.english, ...(m.synonyms || [])])),
     format: FORMAT_OF[m.format], episodes: m.episodes || null, status: m.status || null, season: m.season || null,
-    year: m.seasonYear || m.startDate?.year || null, duration: m.duration || null, picture: m.coverImage?.large || null,
+    year: m.seasonYear || m.startDate?.year || null, duration: m.duration || null, picture: m.coverImage?.extraLarge || m.coverImage?.large || null,
     score: m.averageScore ? m.averageScore / 10 : null,
     related: JSON.stringify([...new Set(edges.map((x) => x.node.idMal))]),
     strong: JSON.stringify([...new Set(edges.filter((x) => STRONG.has(x.relationType)).map((x) => x.node.idMal))]),
