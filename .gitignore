@@ -1,7 +1,6 @@
 # Dependencies and build output
 node_modules/
 dist/
-.wrangler/
 
 # Personal data: the database, watch history, cached images, backups, logs
 data/

@@ -5,7 +5,6 @@ dist
 docs
 openspec
 test
-.wrangler
 .env
 .dev.vars
 .kamal

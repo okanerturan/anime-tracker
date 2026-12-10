@@ -8,11 +8,11 @@
   off, like BoxitApp's hosts); kamal-proxy routes by hostname and gets the Let's Encrypt certificate. The app
   checks the passphrase itself (`server/passgate.js`, `APP_PASSPHRASE`); there is no front Worker and no
   origin lock (both removed from the code on 2026-11-25).
-- **Old address:** the Worker `anime-tracker` (anime-tracker.okan.workers.dev) only answers 308 to the same path
-  on the new address (`wrangler.redirect.jsonc`, `worker/redirect.mjs`, `npm run deploy:redirect`).
-  Extension 1.15.0 rewrites a saved
-  workers.dev address to the new one. Delete the Worker once nothing uses the old address. The self-hosted
-  Cloudflare build (Durable Object, R2, `npm run deploy`) was retired and removed on 2026-11-25; git history
+- **Old address:** anime-tracker.okan.workers.dev redirected (308) to the new address from 2026-10-28 until
+  2026-12-10, when the Worker and its files (`wrangler.redirect.jsonc`, `worker/redirect.mjs`) were deleted;
+  extension 1.15.0 and later rewrite a saved workers.dev address themselves. Nothing of the tracker is on
+  Cloudflare any more but the DNS record. The self-hosted Cloudflare build (Durable Object, R2) was retired
+  and removed on 2026-11-25; git history
   has it (last commit with it: `d6178a8`), and the extension has no `*.workers.dev` access since 1.16.5.
   `scripts/backup.js restore <file> --local <db>` still reads that build's archived JSON backups. Nothing else is
   on Cloudflare: the Durable Object (migration v2, 2026-10-27) and the R2 images bucket are deleted; the

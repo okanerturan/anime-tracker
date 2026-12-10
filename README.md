@@ -174,8 +174,6 @@ server/
   browse.js            the Browse tab: franchises, filters, English titles from AniList
 public/                web app: vanilla JS modules, no build step
 extension/             Chrome extension
-worker/                the redirect at the tracker's old workers.dev address, and the front Worker
-                       written for hosted mode
 scripts/               maintenance, backups and restore, extension packaging and store publishing,
                        store images and README screenshots (store-assets.mjs, readme-shots.mjs)
 Dockerfile, config/    container image and Kamal deploy config
