@@ -50,25 +50,52 @@ function titles() {
   return m;
 }
 
+const SEASONS = new Set(['TV', 'ONA']);
+// "Digimon Adventure: (2020)": a year in brackets tells remakes apart, it isn't part of the name. Other
+// labels stay ("Akagi (Drama)" is the live-action show, not the anime).
+const unbracket = (title) => normalizeTitle(String(title).replace(/\(\s*(19|20)\d\d\s*\)/g, ' '));
+
 /**
  * The catalog entries on Crunchyroll: mal_id -> series id, given Browse's franchises (each entry's
- * `search` holds its titles, normalized and padded with spaces).
+ * `search` holds its titles, normalized and padded with spaces). An exact title match first; then,
+ * for Crunchyroll titles that matched nothing, the same without a bracketed label, and a series name
+ * of two words or more that starts a TV/ONA title ("Code Geass" for "Code Geass: Lelouch of the
+ * Rebellion") when at most three franchises have such a title.
  */
 function onCrunchyroll(franchises) {
-  const cr = titles();
+  const rows = catalog.prepare('SELECT series_id, title, norm FROM catalog_cr_series').all();
   const out = new Map();
-  if (!cr.size) return out;
-  const SEASONS = new Set(['TV', 'ONA']);
-  for (const f of franchises) {
-    let franchiseSeries = null;
-    for (const e of f.entries) {
-      const hit = e.search.map((t) => cr.get(t.trim())).find(Boolean);
-      if (!hit) continue;
-      out.set(e.malId, hit);
-      if (SEASONS.has(e.format)) franchiseSeries ||= hit;
-    }
-    if (franchiseSeries) for (const e of f.entries) if (SEASONS.has(e.format) && !out.has(e.malId)) out.set(e.malId, franchiseSeries);
+  if (!rows.length) return out;
+  const byTitle = new Map(); // normalized title -> [{ e, f }]
+  for (const f of franchises) for (const e of f.entries) for (const t of e.search) {
+    const k = t.trim();
+    if (!byTitle.has(k)) byTitle.set(k, []);
+    byTitle.get(k).push({ e, f });
   }
+  const hits = new Map(); // franchise -> series id (from a TV/ONA match)
+  const mark = (e, f, id) => { if (!out.has(e.malId)) out.set(e.malId, id); if (SEASONS.has(e.format) && !hits.has(f)) hits.set(f, id); };
+  const left = [];
+  for (const r of rows) {
+    const found = byTitle.get(r.norm) || byTitle.get(unbracket(r.title));
+    if (found) for (const { e, f } of found) mark(e, f, r.series_id);
+    else left.push(r);
+  }
+  if (left.length) {
+    const keys = [...byTitle.keys()];
+    for (const r of left) {
+      const name = unbracket(r.title);
+      if (name.split(' ').length < 2) continue;
+      const fr = new Map();
+      for (const k of keys) {
+        if (!k.startsWith(`${name} `)) continue;
+        for (const { e, f } of byTitle.get(k)) if (SEASONS.has(e.format)) { if (!fr.has(f)) fr.set(f, []); fr.get(f).push(e); }
+      }
+      if (!fr.size || fr.size > 3) continue;
+      for (const [f, es] of fr) for (const e of es) mark(e, f, r.series_id);
+    }
+  }
+  // A Crunchyroll series is the franchise's seasons together.
+  for (const [f, id] of hits) for (const e of f.entries) if (SEASONS.has(e.format) && !out.has(e.malId)) out.set(e.malId, id);
   return out;
 }
 
