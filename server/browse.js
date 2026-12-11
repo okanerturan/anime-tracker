@@ -91,8 +91,10 @@ function load() {
     franchises.push({ id, title: head.title, letter: letterOf(head.title), entries, score: Math.max(0, ...entries.map((e) => e.score || 0)) });
   }
   franchises.sort((a, b) => normalizeTitle(a.title).localeCompare(normalizeTitle(b.title)));
+  // Crunchyroll's own catalog (read by the extension) adds what AniList's links leave out.
+  const onCr = require('./crcatalog').onCrunchyroll(franchises);
   const byId = new Map();
-  for (const f of franchises) for (const e of f.entries) byId.set(e.malId, { e, f });
+  for (const f of franchises) for (const e of f.entries) { if (onCr.has(e.malId)) e.onCrunchyroll = true; byId.set(e.malId, { e, f }); }
   cache = { at: Date.now(), franchises, shows: rows.length, byId };
   return cache;
 }

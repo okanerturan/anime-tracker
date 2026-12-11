@@ -319,6 +319,12 @@ const routes = {
     if (result.found) insights.invalidate();
     return sendJSON(res, 200, result);
   },
+  // Crunchyroll's A-Z list of series, read by the extension about once a week (Browse: On Crunchyroll).
+  'POST /api/crunchyroll/catalog': async (req, res) => {
+    requireClientHeader(req);
+    const body = await parseBody(req);
+    return sendJSON(res, 200, require('./crcatalog').store(Array.isArray(body.items) ? body.items.slice(0, 20000) : []));
+  },
   // For the extension's card on crunchyroll.com series pages.
   // MyAnimeList export import (the page parses the XML and sends the entries).
   'POST /api/import/mal': async (req, res) => {

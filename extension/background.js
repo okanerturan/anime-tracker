@@ -141,10 +141,13 @@ async function syncNow({ full = false, data = null, reason = 'manual' } = {}) {
       const got = data || await crunchyrollSyncNamed({ clientId, since: status.latestPlayed, full, wantSeasons: status.wantSeasons, wantSeries: status.wantSeries || [],
         // Library shows not played yet: the tracker picks their season from the series' list.
         wantSeriesSeasons: status.wantSeriesSeasons || [],
+        // Crunchyroll's A-Z list, about once a week (Browse marks what's on Crunchyroll from it).
+        wantCatalog: Boolean(status.wantCrCatalog),
         chooseSeasons: async (items) => (await postTracker(cfg.trackerUrl, '/api/crunchyroll/series-seasons', { items })).seasonIds });
       const result = await ingest(cfg.trackerUrl, got.rows, got.account || null);
       const episodes = got.seasons && got.seasons.length ? await postTracker(cfg.trackerUrl, '/api/crunchyroll/episodes', { seasons: got.seasons }) : null;
       const links = got.series && got.series.length ? await postTracker(cfg.trackerUrl, '/api/crunchyroll/series', { results: got.series }).catch(() => null) : null;
+      if (got.catalog && got.catalog.length) await postTracker(cfg.trackerUrl, '/api/crunchyroll/catalog', { items: got.catalog }).catch(() => null);
       // AniList relay: answer what the tracker couldn't fetch itself, then re-run mapping for plays it deferred.
       let relay = null;
       try {

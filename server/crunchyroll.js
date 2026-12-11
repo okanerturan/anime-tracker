@@ -546,7 +546,7 @@ function status({ wants = true } = {}) {
   for (const s of sampled) s.thumb = imagesMod.localUrl(s.thumb);
   const seen = require('./state').get('extension');
   const extension = { seen: seen?.version || null, seenAt: seen?.at || null, latest: require('../extension/manifest.json').version };
-  return { sampled, extension, wantSeasons: wants ? wantedSeasons() : [], wantSeriesSeasons: wants ? wantedSeriesSeasons() : [], wantSeries: wants ? require('./crlinks').wanted() : [], lastSync: last ? { at: last.at.replace(' ', 'T') + 'Z', source: last.source, summary: JSON.parse(last.summary) } : null, ...counts, needsReview: review, inProgress };
+  return { sampled, extension, wantSeasons: wants ? wantedSeasons() : [], wantSeriesSeasons: wants ? wantedSeriesSeasons() : [], wantSeries: wants ? require('./crlinks').wanted() : [], wantCrCatalog: wants && !require('./db').MULTI ? require('./crcatalog').wanted() : false, lastSync: last ? { at: last.at.replace(' ', 'T') + 'Z', source: last.source, summary: JSON.parse(last.summary) } : null, ...counts, needsReview: review, inProgress };
 }
 
 /** Manually fix a season mapping and re-apply its rows. */

@@ -79,3 +79,19 @@ test('franchises join seasons that link both ways under a shared title word, and
   assert.equal(k.letters.K, 2); // KonoSuba and its movie
   assert.equal(k.letters.I, 1);
 });
+
+test("Crunchyroll's catalog marks matching entries and their franchise's seasons as on Crunchyroll; a short read changes nothing", () => {
+  const crcatalog = require('../server/crcatalog');
+  const filler = Array.from({ length: 500 }, (_, i) => ({ id: `GFILL${String(i).padStart(5, '0')}`, title: `Filler Show ${i}`, type: 'series' }));
+  assert.equal(crcatalog.store(filler.slice(0, 10)).stored, 0);
+  const r = crcatalog.store([...filler, { id: 'GKONOSUBA1', title: 'KonoSuba', slug: 'konosuba', type: 'series' }]);
+  assert.equal(r.stored, 501);
+  const row = (page) => page.franchises.find((f) => f.id === 9201);
+  const k = row(browse.browse({ q: 'kono subarashii' }));
+  const on = Object.fromEntries(k.entries.map((e) => [e.malId, e.onCrunchyroll]));
+  assert.equal(on[9201], true); // matched by its alias
+  assert.equal(on[9202], true); // a TV season of the same franchise
+  // A read far shorter than the last one is taken as cut short.
+  assert.equal(crcatalog.store(filler.slice(0, 350)).stored, 0);
+  assert.equal(row(browse.browse({ q: 'kono subarashii' })).entries[0].onCrunchyroll, true);
+});

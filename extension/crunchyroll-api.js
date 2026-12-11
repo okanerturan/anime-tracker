@@ -118,12 +118,33 @@ async function searchSeries(base, token, wants) {
   return results;
 }
 
+/**
+ * Crunchyroll's whole A-Z list of series and movie listings ([{ id, title, slug, type }]), for the
+ * tracker's Browse tab. About 2,000 entries, 100 a request, a quarter second apart. Asked for weekly.
+ */
+async function fetchCatalog(base, token, { maxPages = 80 } = {}) {
+  const headers = { Authorization: `Bearer ${token.access_token}` };
+  const out = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const res = await fetch(`${base}/content/v2/discover/browse?start=${page * 100}&n=100&sort_by=alphabetical&locale=en-US`, { headers });
+    if (!res.ok) throw new Error(`catalog ${res.status}`);
+    const j = await res.json();
+    const items = j.data || [];
+    for (const i of items) if (i && i.id && (i.type === 'series' || i.type === 'movie_listing')) out.push({ id: i.id, title: i.title, slug: i.slug_title || null, type: i.type });
+    if (items.length < 100 || (j.total && (page + 1) * 100 >= j.total)) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return out;
+}
+
 /** One sync pass: history since `since`, episode lists and series lookups the tracker asked for. */
-async function crunchyrollSync({ base = 'https://www.crunchyroll.com', clientId, since = null, full = false, wantSeasons = [], wantSeries = [], wantSeriesSeasons = [], chooseSeasons = null }) {
+async function crunchyrollSync({ base = 'https://www.crunchyroll.com', clientId, since = null, full = false, wantSeasons = [], wantSeries = [], wantSeriesSeasons = [], chooseSeasons = null, wantCatalog = false }) {
   const token = await crunchyrollToken(base, clientId);
   const rows = await fetchHistory(base, token, { since: full ? null : since, maxPages: full ? 100 : 20 });
   const seasons = [...await fetchSeasons(base, token, wantSeasons), ...await fetchSeriesSeasons(base, token, wantSeriesSeasons, chooseSeasons)];
   const series = await searchSeries(base, token, wantSeries);
+  // The catalog is extra: a failed read never fails the sync.
+  const catalog = wantCatalog ? await fetchCatalog(base, token).catch(() => null) : null;
   // Whose history this is: the tracker follows one Crunchyroll account and refuses anyone else's.
-  return { rows, seasons, series, account: { id: token.account_id, profile: token.profile_id || null } };
+  return { rows, seasons, series, catalog, account: { id: token.account_id, profile: token.profile_id || null } };
 }

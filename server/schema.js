@@ -99,6 +99,10 @@ CREATE TABLE IF NOT EXISTS catalog_anime (
   loaded_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_catalog_anime_franchise ON catalog_anime(franchise_id);
+-- Crunchyroll's own list of series (and movie listings), read by the extension about once a week: what
+-- Browse marks as on Crunchyroll, matched by title (crcatalog.js).
+CREATE TABLE IF NOT EXISTS catalog_cr_series (series_id TEXT PRIMARY KEY, title TEXT NOT NULL, slug TEXT, kind TEXT, norm TEXT, seen_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_catalog_cr_series_norm ON catalog_cr_series(norm);
 
 -- AniList metadata for any title we know about (library, relations, recommendations)
 CREATE TABLE IF NOT EXISTS media (
@@ -307,7 +311,7 @@ const LEGACY_EPISODE_COLUMNS = [['image_source', 'image_source TEXT'], ['image_u
 // recommendations, the image index, AniList job queues, Crunchyroll season fetch times) lives in
 // one catalog file; everything about a person lives in their account file. Single-user mode keeps
 // all of it in one file, as before.
-const CATALOG_TABLES = new Set(['media', 'media_relation', 'media_rec', 'image_cache', 'cr_season_fetch', 'anilist_relay', 'anilist_pending_ids', 'catalog_state', 'catalog_jobs', 'catalog_lease', 'catalog_waiters', 'cr_series_claims', 'cr_season_claims', 'catalog_episodes', 'catalog_episode_links', 'catalog_idmap', 'catalog_episode_fetch', 'catalog_anime']);
+const CATALOG_TABLES = new Set(['media', 'media_relation', 'media_rec', 'image_cache', 'cr_season_fetch', 'anilist_relay', 'anilist_pending_ids', 'catalog_state', 'catalog_jobs', 'catalog_lease', 'catalog_waiters', 'cr_series_claims', 'cr_season_claims', 'catalog_episodes', 'catalog_episode_links', 'catalog_idmap', 'catalog_episode_fetch', 'catalog_anime', 'catalog_cr_series']);
 
 /** The table a CREATE TABLE / CREATE INDEX statement is about. */
 function tableOf(statement) {
