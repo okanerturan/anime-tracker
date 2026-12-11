@@ -153,6 +153,19 @@ export async function openAnime(partial) {
     const stateOf = (x) => (x.status === 'NOT_YET_RELEASED' ? 'Coming' : x.episodes && x.watched >= x.episodes ? 'Seen'
       : x.watched ? `${x.watched}/${x.episodes ?? '?'}` : null);
     const open = (x) => openAnime({ malId: x.malId, title: x.title, image: x.image });
+    // Each step says only its own part of the name (Season 2, Winter Arc): a title that starts with the
+    // first entry's name (two words or more, punctuation aside) drops it. The full title is the tooltip.
+    const bare = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const base = String(list[0].title || '').split(/\s+/).map(bare).filter(Boolean);
+    const part = (x, i) => {
+      const w = String(x.title || '').split(/\s+/);
+      const b = w.map(bare);
+      let n = 0; let j = 0; // n: base words matched, j: title words used (pure punctuation skipped)
+      while (j < w.length && n < base.length) { if (!b[j]) { j += 1; continue; } if (b[j] !== base[n]) break; n += 1; j += 1; }
+      if (base.length < 2 || n < base.length) return x.title;
+      const rest = w.slice(j).join(' ').replace(/^[\s:\-–—,.]+/, '');
+      return rest || (i === 0 && ['TV', 'TV_SHORT', 'ONA'].includes(x.format) ? 'Season 1' : x.title);
+    };
     orderStrip.hidden = false;
     fill(orderStrip,
       h('span', { class: 'watch-order-label' }, `Watch order · ${at + 1} of ${list.length}`),
@@ -163,9 +176,14 @@ export async function openAnime(partial) {
           'aria-current': x.current ? 'step' : null, title: `${x.title} · ${[x.startDate?.slice(0, 4), FORMAT_LABEL[x.format] || x.format, x.episodes ? `${x.episodes} eps` : null].filter(Boolean).join(' · ')}`,
           onclick: x.current ? null : () => open(x)
         }, h('span', { class: 'watch-order-n num' }, st === 'Seen' ? icon('check') : String(i + 1)),
-        h('span', { class: 'watch-order-text' }, h('span', { class: 'one-line' }, x.title),
+        h('span', { class: 'watch-order-text' }, h('span', { class: 'one-line' }, part(x, i)),
           h('span', { class: 'watch-order-meta' }, [FORMAT_LABEL[x.format] || x.format, x.episodes ? `${x.episodes} ep${x.episodes === 1 ? '' : 's'}` : null, st && st !== 'Seen' ? st : null].filter(Boolean).join(' · ')))));
       })));
+    // The strip scrolls sideways: bring this entry's step into view (sideways only, never the panel).
+    requestAnimationFrame(() => {
+      const ol = orderStrip.querySelector('ol'); const cur = ol?.querySelector('[aria-current]')?.closest('li');
+      if (ol && cur && ol.scrollWidth > ol.clientWidth) ol.scrollLeft = Math.max(0, cur.offsetLeft - ol.offsetLeft - ol.clientWidth / 2 + cur.offsetWidth / 2);
+    });
     const next = list[at + 1];
     if (!next) return;
     orderNext.hidden = false;
