@@ -173,6 +173,52 @@ function upNext() {
     if (src && srcAired && src.watched / srcAired < 0.75) continue;
     comingSoon.push(card(u, { after: src ? displayTitle(src) : null, startDate: u.start_date || null, inLibrary: library.isInLibrary(u.mal_id) }));
   }
+  // Announced seasons further down the chain: Undead Unluck S2 is the sequel of the Winter Arc special,
+  // not of S1, so it only shows up by walking back past entries you haven't watched (up to three) to
+  // one you finished (or nearly). The card names the entry it comes right after.
+  {
+    const prevStmt = db.prepare(`SELECT mal_id AS id FROM media_relation WHERE related_mal_id = ? AND relation_type = 'SEQUEL'
+      UNION SELECT related_mal_id AS id FROM media_relation WHERE mal_id = ? AND relation_type = 'PREQUEL'`);
+    const watchedStmt = db.prepare('SELECT 1 FROM episode_sync WHERE mal_id = ? AND watched = 1 LIMIT 1');
+    const titleStmt = db.prepare('SELECT COALESCE(NULLIF(title_english, \'\'), title) AS t FROM media WHERE mal_id = ?');
+    const finishedEnough = (src) => {
+      const aired = library.airedCount({ status: src.status, next_airing_episode: src.next_airing_episode, episodes: src.episodes }) ?? src.ep_rows;
+      return !aired || src.watched / aired >= 0.75;
+    };
+    /** The library show you finished that this entry follows, through at most `hops` unwatched entries. */
+    const finishedBefore = (id, hops, seenIds = new Set([id])) => {
+      for (const { id: p } of prevStmt.all(id, id)) {
+        if (seenIds.has(p)) continue;
+        seenIds.add(p);
+        const src = byId.get(p);
+        if (src && watchedStmt.get(p)) {
+          if (src.list_status !== 'dropped' && finishedEnough(src)) return src;
+          continue;
+        }
+        if (watchedStmt.get(p) || hops <= 0) continue;
+        const up = finishedBefore(p, hops - 1, seenIds);
+        if (up) return up;
+      }
+      return null;
+    };
+    const far = db.prepare(`
+      SELECT DISTINCT m.mal_id, m.title, COALESCE(NULLIF(m.title_english, ''), NULLIF(own.title_english, '')) AS title_english,
+             m.cover_url AS cover, m.status, m.format, m.episodes, m.start_date, m.average_score,
+             (SELECT r.mal_id FROM media_relation r WHERE r.related_mal_id = m.mal_id AND r.relation_type = 'SEQUEL' LIMIT 1) AS direct_prev
+      FROM media m LEFT JOIN anime own ON own.mal_id = m.mal_id
+      WHERE m.status = 'NOT_YET_RELEASED' AND m.format IN ('TV','TV_SHORT','ONA','MOVIE')
+        AND NOT EXISTS (SELECT 1 FROM watchlist dw WHERE dw.mal_id = m.mal_id AND dw.list_status = 'dropped')
+        AND EXISTS (SELECT 1 FROM media_relation r WHERE (r.related_mal_id = m.mal_id AND r.relation_type = 'SEQUEL') OR (r.mal_id = m.mal_id AND r.relation_type = 'PREQUEL'))
+    `).all();
+    for (const u of far) {
+      if (seenUpcoming.has(u.mal_id)) continue;
+      const src = finishedBefore(u.mal_id, 3);
+      if (!src) continue;
+      seenUpcoming.add(u.mal_id);
+      const prev = u.direct_prev && u.direct_prev !== src.mal_id ? titleStmt.get(u.direct_prev)?.t : null;
+      comingSoon.push(card(u, { after: prev || displayTitle(src), startDate: u.start_date || null, inLibrary: library.isInLibrary(u.mal_id) }));
+    }
+  }
   // Dated premieres first, soonest first; undated ("TBA") after.
   comingSoon.sort((a, b) => (a.startDate ? 0 : 1) - (b.startDate ? 0 : 1) || String(a.startDate).localeCompare(String(b.startDate)));
 
